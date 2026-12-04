@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# Jupyter
+.ipynb_checkpoints/
+.virtual_documents/
+# editors, operating system, local settings
+.vscode/
+.idea/
+*.swp
+.DS_Store
+.env
+.claude/
+# authors' local files
+PLAN.md
+dev/design/
+dev/local/

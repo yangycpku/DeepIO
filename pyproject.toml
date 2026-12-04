@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deepio"
+version = "0.1.0.dev0"
+description = 'Tutorial code for Xu and Yang, "Markov Perfect Industry Dynamics with Deep Learning": the Pakes-McGuire (1994) quality ladder model, the conventional method and the deep learning method.'
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Daniel Yi Xu" }, { name = "Yucheng Yang" }]
+dependencies = [
+    "jax>=0.10",
+    "optax",
+    "numpy",
+    "scipy",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "jupytext", "nbclient", "ipykernel", "nbmake"]
+
+[project.urls]
+Repository = "https://github.com/yangycpku/DeepIO"
+
+[tool.setuptools]
+packages = ["deepio"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

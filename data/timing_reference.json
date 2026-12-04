@@ -1,0 +1,164 @@
+{
+ "description": "Write data/timing_reference.json: the cost of one sweep of the conventional method at M = 5 against the cap Nbar, measured on the authors' machine, for notebook 01 to load where a run would be too slow on a laptop CPU.",
+ "hardware": "Darwin arm64, python 3.14.5, numpy 2.5.5, jax 0.10.0 on cpu",
+ "cpu": "Apple M1 Max",
+ "cores": 10,
+ "jax_devices": [
+  "cpu:0"
+ ],
+ "date": "2026-12-04 13:44",
+ "loadavg_start": [
+  2.658203125,
+  2.7724609375,
+  3.78564453125
+ ],
+ "tol": 1e-05,
+ "M": 5.0,
+ "sweeps": [
+  {
+   "Nbar": 1,
+   "states": 20,
+   "firm_states": 19,
+   "combinations": 1,
+   "profit_table_s": 0.0006718329386785626,
+   "successor_index_s": 0.000343583058565855,
+   "loadavg_1min": 2.658203125,
+   "numpy_s_per_sweep": 0.00014770799316465855,
+   "jax_fast_compile_s": 0.22148783295415342,
+   "jax_fast_s_per_sweep": 0.0007425829535350204,
+   "jax_generic_compile_s": 0.3072497081011534,
+   "jax_generic_s_per_sweep": 0.0037871249951422215
+  },
+  {
+   "Nbar": 2,
+   "states": 210,
+   "firm_states": 380,
+   "combinations": 2,
+   "profit_table_s": 0.0037357499822974205,
+   "successor_index_s": 0.0012090419186279178,
+   "loadavg_1min": 2.658203125,
+   "numpy_s_per_sweep": 0.0005645829951390624,
+   "jax_fast_compile_s": 0.1978222499601543,
+   "jax_fast_s_per_sweep": 0.0009456250118091702,
+   "jax_generic_compile_s": 0.32352720794733614,
+   "jax_generic_s_per_sweep": 0.006940249935723841
+  },
+  {
+   "Nbar": 3,
+   "states": 1540,
+   "firm_states": 3990,
+   "combinations": 4,
+   "profit_table_s": 0.023681540973484516,
+   "successor_index_s": 0.024533667019568384,
+   "loadavg_1min": 2.658203125,
+   "numpy_s_per_sweep": 0.008008125005289912,
+   "jax_fast_compile_s": 0.20465662505012006,
+   "jax_fast_s_per_sweep": 0.0013372499961405993,
+   "jax_generic_compile_s": 0.35116404201835394,
+   "jax_generic_s_per_sweep": 0.01568970805965364
+  },
+  {
+   "Nbar": 4,
+   "states": 8855,
+   "firm_states": 29260,
+   "combinations": 8,
+   "profit_table_s": 0.1363240840146318,
+   "successor_index_s": 0.40837783296592534,
+   "loadavg_1min": 2.658203125,
+   "numpy_s_per_sweep": 0.10521829198114574,
+   "jax_fast_compile_s": 0.22352341702207923,
+   "jax_fast_s_per_sweep": 0.008695833035744727,
+   "jax_generic_compile_s": 0.41202045790851116,
+   "jax_generic_s_per_sweep": 0.14461399998981506
+  },
+  {
+   "Nbar": 5,
+   "states": 42504,
+   "firm_states": 168245,
+   "combinations": 16,
+   "profit_table_s": 0.7354992079781368,
+   "successor_index_s": 5.193253375007771,
+   "loadavg_1min": 2.4765625,
+   "numpy_s_per_sweep": 1.1815278329886496,
+   "jax_fast_compile_s": 0.2317701659630984,
+   "jax_fast_s_per_sweep": 0.06555020890664309,
+   "jax_generic_compile_s": 0.4005404590861872,
+   "jax_generic_s_per_sweep": 1.4357413749676198
+  },
+  {
+   "Nbar": 6,
+   "states": 177100,
+   "firm_states": 807576,
+   "combinations": 32,
+   "profit_table_s": 2.8482836249750108,
+   "successor_index_s": 61.54664275003597,
+   "loadavg_1min": 2.11865234375,
+   "numpy_s_per_sweep": 11.12790064595174,
+   "jax_fast_compile_s": 0.2353779999539256,
+   "jax_fast_s_per_sweep": 0.5531790829263628,
+   "jax_generic_compile_s": 0.40414183295797557,
+   "jax_generic_s_per_sweep": 12.692047625023406
+  }
+ ],
+ "cap_loop_jax_fast": [
+  {
+   "Nbar": 1,
+   "sweeps": 190,
+   "converged": true,
+   "setup_s": 0.0008709169924259186,
+   "compile_s": 0.19170845800545067,
+   "solve_s": 0.31235270795878023,
+   "time_to_convergence_s": 0.5067604170180857
+  },
+  {
+   "Nbar": 2,
+   "sweeps": 199,
+   "converged": true,
+   "setup_s": 0.012292457977309823,
+   "compile_s": 0.19794379104860127,
+   "solve_s": 0.375840709079057,
+   "time_to_convergence_s": 1.0936424999963492
+  },
+  {
+   "Nbar": 3,
+   "sweeps": 143,
+   "converged": true,
+   "setup_s": 0.05184445797931403,
+   "compile_s": 0.20653887488879263,
+   "solve_s": 0.38545841607265174,
+   "time_to_convergence_s": 1.7383544580079615
+  },
+  {
+   "Nbar": 4,
+   "sweeps": 113,
+   "converged": true,
+   "setup_s": 0.5690863750642166,
+   "compile_s": 0.22330608300399035,
+   "solve_s": 1.4405385830905288,
+   "time_to_convergence_s": 3.972363041015342
+  },
+  {
+   "Nbar": 5,
+   "sweeps": 81,
+   "converged": true,
+   "setup_s": 5.927652042009868,
+   "compile_s": 0.2189184579765424,
+   "solve_s": 7.4119587920140475,
+   "time_to_convergence_s": 17.532365499064326
+  },
+  {
+   "Nbar": 6,
+   "sweeps": 66,
+   "converged": true,
+   "setup_s": 63.11361024994403,
+   "compile_s": 0.22784254106227309,
+   "solve_s": 55.55607445805799,
+   "time_to_convergence_s": 136.4340709990356
+  }
+ ],
+ "loadavg_end": [
+  5.01171875,
+  3.17724609375,
+  3.60205078125
+ ]
+}

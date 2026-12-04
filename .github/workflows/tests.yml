@@ -1,0 +1,47 @@
+# Runs the test suite on CPU: the package tests and the tutorial notebooks in QUICK mode.
+# The tests marked slow or gpu are skipped (see tests/conftest.py).
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MPLBACKEND: Agg
+      JAX_PLATFORMS: cpu
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"            # the Python of the current Google Colab runtime
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install the package and the test tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Register the python3 kernel for the notebook tests
+        run: python -m ipykernel install --user --name python3
+
+      - name: Show versions
+        run: python -c "import sys, jax, numpy, scipy; print(sys.version); print('jax', jax.__version__, 'numpy', numpy.__version__, 'scipy', scipy.__version__); print(jax.devices())"
+
+      - name: Run the tests
+        run: python -m pytest --durations=10
