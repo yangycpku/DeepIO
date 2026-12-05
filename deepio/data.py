@@ -8,8 +8,8 @@ Solution files data/pm_M5_N<Nbar>.npz hold, in the counts form of `states.py`:
     entry   (S,)       bool     entry decision lambda(s) at s read as a post-exit state
     meta    JSON string         primitives, cap, tolerance and source
 data/moments.json holds simulated moments of the exact MPE and the published tables of PM94 and PM01.
-Trained NNs data/nn_M5_N<Nbar>.npz (`nn.save` format: flattened float32 parameters and a JSON meta with the config,
-the run and its accuracy) load with `load_nn`.
+data/paper_runtimes.json holds the times to convergence behind the paper's runtime figure and its table of the
+conventional method (`paper_runtimes`; written by dev/make_paper_runtimes.py).
 """
 import hashlib
 import json
@@ -52,14 +52,11 @@ def load_solution(Nbar=None, M=5, path=None):
     return sol
 
 
-def nn_path(Nbar, M=5):
-    return DATA_DIR / f"nn_M{M:g}_N{Nbar}.npz"
-
-
-def load_nn(M=5, Nbar=4, path=None):
-    """Load a shipped NN solution: (params, NNConfig, meta) as written by `nn.save`."""
-    from . import nn
-    return nn.load(Path(path) if path is not None else nn_path(Nbar, M))
+def paper_runtimes():
+    """The paper's times to convergence (data/paper_runtimes.json): the conventional method and the deep learning
+    method by market size, with their sources."""
+    with open(DATA_DIR / "paper_runtimes.json") as f:
+        return json.load(f)
 
 
 def load_moments():

@@ -12,9 +12,9 @@
 # ---
 
 # %% [markdown]
-# **Running on Colab?** Run the setup cell below to clone the repository and install the `deepio` package, after
-# storing a read-only GitHub token as the Colab secret `GH_TOKEN` (key icon in the left bar) while the repository is
-# private. A CPU runtime is enough, and a GPU runtime adds the cap $\bar N = 6$ in Exercise 2.
+# **Running on Colab?** While the repository is private, store a read-only GitHub token as the Colab secret `GH_TOKEN`
+# (key icon in the left bar) and give this notebook access to it. Then run the setup cell below to clone the
+# repository and install the `deepio` package. A CPU runtime is enough.
 
 # %% jupyter={"source_hidden": true} cellView="form"
 #@title Colab setup (run once; outside Colab this cell does nothing)
@@ -42,21 +42,27 @@ def clone_repository(target, url="https://github.com/yangycpku/DeepIO.git", ref=
         env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.extraHeader",
                    GIT_CONFIG_VALUE_0=f"Authorization: Basic {auth}")
         secrets = [token, auth]
-    result = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", ref, url, target], env=env,
-                            capture_output=True, text=True)
-    message = result.stderr
-    for secret in secrets:
-        message = message.replace(secret, "***")
-    token = auth = env = secrets = None                # drop the secrets before an error can show the local variables
-    if result.returncode:
-        shutil.rmtree(target, ignore_errors=True)
+    returncode, message = 1, "interrupted"
+    try:
+        result = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", ref, url, target], env=env,
+                                capture_output=True, text=True)
+        returncode, message = result.returncode, result.stderr
+        for secret in secrets:
+            message = message.replace(secret, "***")
+    finally:                                           # also after an interrupt: drop the secrets and a partial clone
+        token = auth = env = secrets = secret = result = None
+        if returncode:
+            shutil.rmtree(target, ignore_errors=True)
+    if returncode:
         raise RuntimeError("git clone failed: " + message)
 
 
 if "google.colab" in sys.modules:
     REPO = "/content/DeepIO"
-    os.environ["XLA_FLAGS"] = (os.environ.get("XLA_FLAGS", "")
-                               + " --xla_gpu_autotune_level=0 --xla_gpu_enable_triton_gemm=false").strip()
+    # If a float64 computation crashes on a G4 GPU with CUDA_ERROR_ILLEGAL_ADDRESS (seen with some JAX versions),
+    # uncomment the next line, restart the runtime and run the notebook again. The line turns off GEMM autotuning, at
+    # about 50 percent more time per iteration.
+    # os.environ["XLA_FLAGS"] = "--xla_gpu_autotune_level=0 --xla_gpu_enable_triton_gemm=false"
     if not os.path.isdir(REPO):
         clone_repository(REPO)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "-e", REPO], check=True)
@@ -84,11 +90,11 @@ if "google.colab" in sys.modules:
 # $$V(\omega_i, s) = \max\Big\{\phi,\ \pi(\omega_i, s) + \max_{x \ge 0}\big[-x + \beta\big(W(0 \mid \omega_i, s) +
 #   \rho(x)\, \Delta W(\omega_i, s)\big)\big]\Big\}. \tag{bellman}$$
 #
-# The package's `C.successors` lists the terms of (W): next period's own level and industry state $s'$ for $\nu = 0, 1$,
-# and the probability of each term, which combines the rivals' successes $u$, the shock $\zeta$ and the entry outcome.
-# JAX compiles for fixed array shapes, so every state vector gets the same number of terms, and the terms that do not
-# exist get probability zero. The value function `value_fn(own, s)` is an argument. Here it reads $V$ from the table, in
-# the row of $s$ that `St.rank` computes in JAX.
+# The function `C.successors` of deepio lists the terms of (W): next period's own level and industry state $s'$ for
+# $\nu = 0, 1$, and the probability of each term, which combines the rivals' successes $u$, the shock $\zeta$ and the
+# entry outcome. JAX compiles for fixed array shapes, so every state vector gets the same number of terms, and the terms
+# that do not exist get probability zero. The value function `value_fn(own, s)` is an argument. Here it reads $V$ from
+# the table, in the row of $s$ that `St.rank` computes in JAX.
 
 # %%
 import os
@@ -105,7 +111,6 @@ import numpy as np
 from deepio import checks, conventional as C, data, params as P, states as St
 
 QUICK = os.environ.get("DEEPIO_QUICK") == "1"     # set by the tests: the cap loop stops at Nbar = 4
-ON_GPU = jax.default_backend() == "gpu"            # Exercise 2 runs Nbar = 6 only on a GPU
 plt.rcParams.update({"font.size": 12, "axes.grid": True, "grid.alpha": 0.3, "axes.spines.top": False,
                      "axes.spines.right": False})
 par = P.params()
@@ -168,7 +173,7 @@ print(f"the exact MPE:    V(5, s) = {exact4.V[i, 5]:.6f}, x(5, s) = {exact4.x[i,
 # batch of state vectors, so apart from the batch of one inside `bellman_one` we never write the batch dimension.
 # `jax.jit` compiles the whole sweep into one program for the device at hand: the first call traces and compiles, and
 # later calls run the program. JAX arrays cannot be changed in place: `a.at[i].set(v)` returns a copy of `a` with
-# `a[i] = v`. Entry and exit come from the package: `C.entry_value` and `C.exit_cascade` are the batched JAX forms of
+# `a[i] = v`. Entry and exit come from deepio: `C.entry_value` and `C.exit_cascade` are the batched JAX forms of
 # `entry_value` and `exit_decisions` in notebook 00, and `C.entry_value` takes the value function as an argument.
 
 # %%
@@ -204,9 +209,9 @@ def make_sweep(Nbar, profit):
 # %% [markdown]
 # ## The check
 #
-# Notebook 00 checked its sweep against the package's NumPy sweep. From the shipped exact MPE at $\bar N = 4$, our JAX
-# sweep must give the same NumPy sweep to round-off, with every exit and entry decision equal. The cell also times the
-# first call, which compiles, and the second.
+# Notebook 00 checked its sweep against the NumPy sweep of deepio. From the shipped exact MPE at $\bar N = 4$, our JAX
+# sweep must give the result of the NumPy sweep to round-off, with every exit and entry decision equal. The cell also
+# times the first call, which compiles, and the second.
 
 # %%
 sweep4 = make_sweep(Nbar, tab4.profit)
@@ -226,7 +231,7 @@ print(f"every exit and entry decision agrees ({int(ref[2].sum()):,} exits, {int(
 # ## The cap loop and its cost
 #
 # The cap loop of notebook 00 solves $\bar N = 1, 2, \dots$ in turn, each cap from the solution with one firm fewer. We
-# run it in JAX with the package's `C.solve_caps(..., backend="jax")`. Its sweep does what ours does, with one shortcut
+# run it in JAX with deepio's `C.solve_caps(..., backend="jax")`. Its sweep does what ours does, with one shortcut
 # that only a table allows: it lists the successor states of every state vector and their rows once per cap, so that
 # each sweep only recomputes their probabilities. (`tests/test_conventional.py` checks that the shortcut does not change
 # the sweep.) For each cap we record the setup (the profit table, the successor index and the starting values), the
@@ -272,53 +277,3 @@ plot_cost(caps, seconds)
 # The cost grows with the number of states and with the number of successors of each state vector. Notebook 02
 # replaces the value table with NNs, which also give the policies through (x) and (chi), still on every state at
 # $\bar N = 4$. Notebook 03 then trains on the states the industry visits and samples the successors.
-#
-# ## Exercises
-#
-# 1. **A value function that is not a table.** Pass `bellman_one` a closed-form function of the own level and the
-#    number of firms, for example $V(\omega, s) = \phi + \omega^2 / n(s)$, and run one step at the example state.
-#    Notebook 02 does the same with NNs. Through which quantity does the value function set the investment?
-# 2. **$\bar N = 6$ on a GPU.** On a Colab GPU runtime, continue the cap loop to $\bar N = 6$, the cap of Pakes and
-#    McGuire (1994), and add the point to the figure. How does the time at $\bar N = 6$ split between the setup, the
-#    compilation and the sweeps?
-#
-# Worked solutions follow. Try the exercises first.
-
-# %% [markdown]
-# ---
-# ## Worked solutions
-#
-# **Exercise 1.** Only the argument changes: the step evaluates the closed form at the successors instead of reading
-# the table. By (x), the investment depends on the value function only through $\Delta W = W(1) - W(0)$, the expected
-# gain from one more level. At the example state the closed form gives a smaller gain than the exact MPE, so the firm
-# invests less.
-
-# %% tags=["solution"] jupyter={"source_hidden": true} cellView="form"
-#@title Worked solution (double-click to show the code)
-closed_form = lambda own, s: par.phi + own ** 2 / s.sum(-1)        # phi + omega^2 / n(s)
-for name, fn in (("exact MPE (table)", value_fn), ("phi + omega^2 / n(s)", closed_form)):
-    W0, W1 = prob @ jnp.where(own_next > 0, fn(jnp.maximum(own_next, 1), s_next), par.phi)    # (W), as in bellman_one
-    v, x = bellman_one(fn, own, s, x_lev, exit_lev, entry_prob, profit, Nbar)
-    print(f"{name:21s}: W(0) = {float(W0):6.3f}, W(1) = {float(W1):6.3f}, DeltaW = {float(W1 - W0):6.3f}, "
-          f"investment {float(x):.3f}, value of staying {float(v):.3f}")
-
-# %% [markdown]
-# **Exercise 2.** The cap loop continues from the last cap with `C.solve`. The setup builds the profit table and the
-# successor index in NumPy on the CPU, whatever the device, while the sweeps run on the GPU. At $\bar N = 6$ the index
-# lists the successors of 807,576 state vectors. On an NVIDIA L4 GPU the setup takes most of the time.
-
-# %% tags=["solution"] jupyter={"source_hidden": true} cellView="form"
-#@title Worked solution (double-click to show the code)
-if ON_GPU:
-    while caps[-1].Nbar < 6:                             # continue the cap loop from the last cap
-        caps.append(C.solve(caps[-1].Nbar + 1, par, start=caps[-1], backend="jax"))
-    seconds = np.cumsum([c.info["setup_s"] + c.info["compile_s"] + c.info["solve_s"] for c in caps])
-    i = caps[-1].info
-    print(f"Nbar = 6 on {checks.device()}: setup {i['setup_s']:.1f} s, compile {i['compile_s']:.1f} s, "
-          f"{i['sweeps']} sweeps {i['solve_s']:.1f} s; time to convergence {seconds[-1]:.0f} s")
-    gap = checks.compare(caps[-1], data.load_solution(6))["V_abs"]
-    print(f"sup |V - V_ref| against the shipped MPE: {gap:.1e} (the cap loop stops at a change of {P.TOL:g})")
-    plot_cost(caps, seconds)
-else:
-    print("No GPU here. On a GPU runtime this cell continues the cap loop to Nbar = 6 (177,100 states), prints the "
-          "setup, compilation and sweep times of that cap, and redraws the figure with the new point.")

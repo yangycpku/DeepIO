@@ -4,8 +4,8 @@ Tutorial code for Daniel Yi Xu and Yucheng Yang, "Markov Perfect Industry Dynami
 It teaches the paper's deep learning method on the Pakes and McGuire (1994) quality ladder model, starting from the conventional method.
 It is written for readers who know Ericson-Pakes models but have not trained neural networks (NNs) or used JAX.
 
-**Status (December 2026).** Notebooks 00 and 01, the conventional method in NumPy and in JAX, are ready.
-Notebooks 02 to 04, which build the deep learning method, and a porting guide are in preparation.
+**Status (December 2026).** Notebooks 00 to 04 are ready: the conventional method in NumPy and in JAX, and the deep learning method in three steps.
+A porting guide is in preparation.
 
 **Start here:** notebook 00, [on GitHub](tutorials/00_conventional_numpy.ipynb) or [in Colab](https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/00_conventional_numpy.ipynb).
 
@@ -23,7 +23,7 @@ The deep learning method is value function iteration with three changes to the c
 
 1. **NNs replace the table.** One NN approximates the firm's continuation value after its investment fails. The other approximates the value of a success, the gain in that value when the investment succeeds. Their input is the firm's state vector, and investment, exit and entry follow from them as in the conventional method.
 2. **Training states and expectations are sampled.** Each iteration trains on states of industries simulated a few periods under the current NN policies, plus random states, which cover states the industry rarely visits. The targets are the continuation values at the current NNs. Their expectation over the rivals' investment outcomes is an exact sum when the outcomes are few and an average over stratified draws otherwise.
-3. **A regression replaces the table update.** Gradient steps of the Adam optimizer fit the NNs to the targets by least squares. The run stops when the training residual, the mean change of the NN values in one iteration, stops falling at the smallest learning rate (step size).
+3. **A regression replaces the table update.** Gradient steps of the Adam optimizer fit the NNs to the targets by least squares. The run stops when the training residual, the Bellman residual at a set of monitored states (the change one exact iteration would make to the NN values), stops falling at the smallest learning rate (step size).
 
 ## Time to convergence
 
@@ -47,19 +47,22 @@ These numbers are from the paper, and this repository is a tutorial, not its rep
 
 ## The notebooks
 
-Each notebook adds one idea and checks its result: 00 against the shipped exact MPE, 01 against 00, and 02 to 04 against the exact MPE where one exists.
+Each notebook adds one idea and checks its result: 00 against the shipped exact MPE, 01 against 00, 02 and 03 against the exact MPE, and 04, where the conventional method cannot compute the exact MPE, by the Bellman residual and the number of firms against the paper's.
 The model stays at $M = 5$, the base case of Pakes and McGuire (1994), until notebook 04.
 
 | # | Notebook | What changes | Colab |
 |---|---|---|---|
 | 00 | [The quality ladder model and the conventional method, in NumPy](tutorials/00_conventional_numpy.ipynb) | The model, and value function iteration on a table over every state vector | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/00_conventional_numpy.ipynb) |
 | 01 | [The conventional method in JAX, and its cost](tutorials/01_conventional_jax.ipynb) | The same method in JAX, and its time to convergence against the cap $\bar N$ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/01_conventional_jax.ipynb) |
-| 02 | NNs replace the table (in preparation) | Two NNs for the continuation value after a failure and the value of a success, trained at every state at $\bar N = 4$ with exact expectations | |
-| 03 | Simulated training states and sampled expectations (in preparation) | The same loop on states of the simulated industry, with sampled expectations, at $\bar N = 6$ | |
-| 04 | No state table, large markets (in preparation) | The price game at each state, $M = 13$ against the simulated moments of the exact MPE, and $M = 100$ from trained NNs | |
+| 02 | [NNs replace the table](tutorials/02_nn_every_state.ipynb) | The loop of the deep learning method written out: two NNs for the continuation value after a failure and the value of a success, fitted by regression at every state at $\bar N = 4$ with exact expectations | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/02_nn_every_state.ipynb) |
+| 03 | [Simulated training states and sampled expectations](tutorials/03_sampled_states.ipynb) | The same loop, imported from the package, on states of simulated industries and random states, with 64 stratified draws per expectation, at $\bar N = 6$ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/03_sampled_states.ipynb) |
+| 04 | [No table of profits: large markets](tutorials/04_large_markets.ipynb) | The price game at each state, at $M = 20$ and $M = 100$ ($\bar N = 15$ and 55), and the time to convergence against the market size | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/04_large_markets.ipynb) |
 
-Notebooks 00 and 01 take about 40 s and 25 s on an Apple M1 Max CPU, and notebooks 02 to 04 will need a GPU.
-The committed `.ipynb` files carry the outputs of a reference run.
+Notebooks 00 and 01 take about 30 s and 25 s on an Apple M1 Max CPU, and notebooks 02 to 04 need a GPU.
+On a Colab G4 GPU (NVIDIA RTX PRO 6000), the GPU of the paper's times, notebooks 02, 03 and 04 take about 3, 5 and 19 minutes.
+Their runs converge in 2.9 minutes (02), 4.9 minutes (03), and 7.3 and 8.5 minutes at $M = 20$ and 100 (04).
+The paper's code converges in 6.0 and 6.9 minutes (two seeds) at the design of 03 and in 8.1 and 10.6 minutes at $M = 20$ and 100.
+The committed `.ipynb` files carry the outputs of these reference runs and of local runs of 00 and 01.
 On Colab, open a notebook from its badge and choose Runtime > Run all.
 Its first code cell clones the repository and installs the `deepio` package on top of Colab's preinstalled JAX.
 
@@ -84,16 +87,18 @@ pip install -e ".[dev]" jupyterlab
 jupyter lab tutorials/00_conventional_numpy.ipynb
 ```
 
-`pytest` tests the package against the shipped exact MPE and runs each notebook in a quick mode, in about 2 minutes on an Apple M1 Max.
-The reference outputs were computed with Python 3.14, NumPy 2.5 and JAX 0.10, and the tests also pass on Python 3.13 with JAX 0.12.1.
+On Linux with an NVIDIA GPU, add JAX's CUDA wheels with `pip install -U "jax[cuda12]"`.
+
+`pytest` tests the package against the shipped exact MPE and runs each notebook in a quick mode, in about 7 minutes on an Apple M1 Max.
+The reference outputs of notebooks 00 and 01 were computed with Python 3.14, NumPy 2.5 and JAX 0.10 on an Apple M1 Max, and those of 02 to 04 with Python 3.13, NumPy 2.4 and JAX 0.11 on the G4.
 
 ## Repository layout
 
-- `deepio/`: the package, with the primitives, state vectors, price game, conventional method, simulation, data loaders and checks.
+- `deepio/`: the package, with the primitives, state vectors, price game, conventional method, simulation, data loaders and checks, and for the deep learning method the NNs (`nn.py`), sampled expectations, training states, Algorithm 2 (`dl.py`) and the accuracy measures.
 - `tutorials/`: the notebooks and their jupytext sources, which `dev/build_notebooks.py` converts and executes.
 - `tests/`: the tests (pytest).
-- `data/`: exact MPE tables at $M = 5$ with $\bar N = 4$, 5 and 6, simulated moments of the exact MPE at $M = 5$ to 15, reference profits and timings. [DATA.md](DATA.md) gives their sources.
-- `dev/`: the authors' scripts. `make_data.py` and `compare_research.py` read research outputs that are not in this repository.
+- `data/`: exact MPE tables at $M = 5$ with $\bar N = 4$, 5 and 6, simulated moments of the exact MPE at $M = 5$ to 15, reference profits and timings, and the times behind the paper's runtime figure. [DATA.md](DATA.md) gives their sources.
+- `dev/`: the authors' scripts. `make_data.py`, `make_paper_runtimes.py` and `compare_research.py` read research outputs that are not in this repository.
 - `assets/` and `.github/workflows/`: the runtime figure and the tests on a CPU runner.
 
 ## Citation

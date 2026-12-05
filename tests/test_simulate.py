@@ -39,7 +39,7 @@ def test_reproducible(exact4):
 
 
 def test_coupled_paths_are_stable(exact4):
-    """T11: with coupled random numbers (`coupled=True`), raising every investment by a factor 1 + 1e-6 leaves all 10
+    """With coupled random numbers (`coupled=True`), raising every investment by a factor 1 + 1e-6 leaves all 10
     paths of 1,000 burn-in and 10,000 recorded periods identical (the comparison of mu-hat with mu* rests on this)."""
     a = simulate.simulate(exact4, burn=1000, record_states=True, coupled=True, seed=0)
     pert = data.load_solution(4)

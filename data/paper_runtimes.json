@@ -1,0 +1,235 @@
+{
+ "description": "Times to convergence of the conventional method and the deep learning method in the quality ladder model (Pakes and McGuire 1994), the data of the paper's runtime figure and of its table of the conventional method's times. Seconds. Conventional: the cap loop to the cap that the 1-percent rule selects, on 48 threads or one thread of the G4 host; extrapolated: the cap needed at M = 16 and 20, a range. Deep learning with a table of profits (nn_table): two seeds, the polish included. Deep learning without a table (nn_no_table): one run per market size. All deep learning runs alone on one G4 GPU, time from the first iteration to the stop, accuracy measures excluded.",
+ "sources": {
+  "paper": "Xu and Yang, Markov Perfect Industry Dynamics with Deep Learning: the runtime figure, the table of the conventional method's times and the appendix on the implementation (the G4 host)",
+  "code": "make_note_figures.py, _cost_data(), of the research code of the paper (not public)",
+  "extrapolation_points": [
+   [
+    16,
+    11
+   ],
+   [
+    20,
+    13
+   ]
+  ]
+ },
+ "host": "Google Colab G4 virtual machine: 24 CPU cores, 48 threads, one NVIDIA RTX PRO 6000 GPU",
+ "conventional": {
+  "threads48": [
+   {
+    "M": 5.0,
+    "Nbar": 6,
+    "seconds": 8.916909027999282
+   },
+   {
+    "M": 6.0,
+    "Nbar": 7,
+    "seconds": 24.797202898000705
+   },
+   {
+    "M": 7.0,
+    "Nbar": 7,
+    "seconds": 27.931914650999715
+   },
+   {
+    "M": 8.0,
+    "Nbar": 7,
+    "seconds": 31.060728781999387
+   },
+   {
+    "M": 9.0,
+    "Nbar": 7,
+    "seconds": 34.497780262000106
+   },
+   {
+    "M": 10.0,
+    "Nbar": 8,
+    "seconds": 169.16497977900053
+   },
+   {
+    "M": 11.0,
+    "Nbar": 8,
+    "seconds": 190.18570295399945
+   },
+   {
+    "M": 12.0,
+    "Nbar": 9,
+    "seconds": 1134.8705336299995
+   },
+   {
+    "M": 13.0,
+    "Nbar": 9,
+    "seconds": 1187.9766833719987
+   },
+   {
+    "M": 14.0,
+    "Nbar": 10,
+    "seconds": 7227.912890025997
+   },
+   {
+    "M": 15.0,
+    "Nbar": 10,
+    "seconds": 8209.614103865999
+   }
+  ],
+  "thread1": [
+   {
+    "M": 5.0,
+    "Nbar": 6,
+    "seconds": 56.441689470999904
+   },
+   {
+    "M": 6.0,
+    "Nbar": 7,
+    "seconds": 432.8746640749997
+   },
+   {
+    "M": 7.0,
+    "Nbar": 7,
+    "seconds": 505.9907342779999
+   },
+   {
+    "M": 8.0,
+    "Nbar": 7,
+    "seconds": 561.437049058
+   },
+   {
+    "M": 9.0,
+    "Nbar": 7,
+    "seconds": 611.425268863
+   },
+   {
+    "M": 10.0,
+    "Nbar": 8,
+    "seconds": 4143.041791326
+   }
+  ]
+ },
+ "extrapolated": [
+  {
+   "M": 16.0,
+   "Nbar": 11,
+   "seconds_low": 46146.52198202853,
+   "seconds_high": 48367.54992382603
+  },
+  {
+   "M": 20.0,
+   "Nbar": 13,
+   "seconds_low": 1395578.5071802284,
+   "seconds_high": 1477083.502256494
+  }
+ ],
+ "nn_table": [
+  {
+   "M": 5.0,
+   "seconds": [
+    360.58163237571716,
+    416.32931327819824
+   ]
+  },
+  {
+   "M": 6.0,
+   "seconds": [
+    377.42531633377075,
+    394.40222907066345
+   ]
+  },
+  {
+   "M": 7.0,
+   "seconds": [
+    431.88407850265503,
+    425.84445309638977
+   ]
+  },
+  {
+   "M": 8.0,
+   "seconds": [
+    434.3119776248932,
+    412.42800068855286
+   ]
+  },
+  {
+   "M": 9.0,
+   "seconds": [
+    398.49496936798096,
+    382.08222460746765
+   ]
+  },
+  {
+   "M": 10.0,
+   "seconds": [
+    488.07885003089905,
+    447.28411960601807
+   ]
+  },
+  {
+   "M": 11.0,
+   "seconds": [
+    440.55835032463074,
+    466.41374802589417
+   ]
+  },
+  {
+   "M": 12.0,
+   "seconds": [
+    486.7134590148926,
+    518.6138844490051
+   ]
+  },
+  {
+   "M": 13.0,
+   "seconds": [
+    492.99019718170166,
+    496.5770206451416
+   ]
+  }
+ ],
+ "nn_no_table": [
+  {
+   "M": 15.0,
+   "Nbar": 10,
+   "seconds": 476.0
+  },
+  {
+   "M": 20.0,
+   "Nbar": 15,
+   "seconds": 488.0
+  },
+  {
+   "M": 50.0,
+   "Nbar": 30,
+   "seconds": 553.0
+  },
+  {
+   "M": 100.0,
+   "Nbar": 55,
+   "seconds": 635.0
+  }
+ ],
+ "firms_mean": {
+  "exact": {
+   "5": 3.4198,
+   "6": 4.0913200000000005,
+   "7": 4.4289700000000005,
+   "8": 5.00515,
+   "9": 5.3706499999999995,
+   "10": 5.86474,
+   "11": 6.26033,
+   "12": 6.715859999999999,
+   "13": 7.155080000000001,
+   "14": 7.57475,
+   "15": 8.001500000000002
+  },
+  "nn": {
+   "8": 5.00095,
+   "13": 7.147766666666667,
+   "15": 8.017533333333333,
+   "20": 10.128469791666666,
+   "30": 14.166080208333334,
+   "50": 21.526834895833332,
+   "75": 29.953634895833332,
+   "100": 37.899980729166664
+  }
+ }
+}

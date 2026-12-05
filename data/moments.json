@@ -1,7 +1,7 @@
 {
  "description": "Simulated moments of the exact MPE (conventional method, sup-norm tolerance 1e-5), 10 paths of 10,000 periods from one firm on the entry level, firms counted at the start of the period; mean, min and max over paths. Rates in percent of periods; invest_mean is total investment per period. selected_cap: the smallest cap at which fewer than 1 percent of periods start at the cap.",
- "source": "Finite_player/output/pmnn/exact/A_M<M>_N<cap>_moments.json",
- "created": "2026-12-04",
+ "source": "A_M<M>_N<cap>_moments.json of the research code of the paper (not public); the published tables from deepio/params.py",
+ "created": "2026-12-05",
  "exact_M5": {
   "4": {
    "cap": 4,

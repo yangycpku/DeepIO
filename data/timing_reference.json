@@ -1,5 +1,5 @@
 {
- "description": "Write data/timing_reference.json: the cost of one sweep of the conventional method at M = 5 against the cap Nbar, measured on the authors' machine, for notebook 01 to load where a run would be too slow on a laptop CPU.",
+ "description": "Write data/timing_reference.json: the cost of one sweep of the conventional method at M = 5 against the cap Nbar, measured on the authors' machine, a reference for the timings that notebook 01 measures.",
  "hardware": "Darwin arm64, python 3.14.5, numpy 2.5.5, jax 0.10.0 on cpu",
  "cpu": "Apple M1 Max",
  "cores": 10,

@@ -10,9 +10,9 @@ Paths start from one firm on the entry level omega^e, as in PM94's simulations. 
 from one numpy Generator, so a seed fixes all of them.
 
 Coupled random numbers (`coupled=True`). Each path has its own Generator, seeded from (seed, path), and every period
-draws a fixed block of Nbar + 2 uniforms, as the research simulator pm_sim.py does (pm_sim.py:70, 78, 143-148): one
-for entry (the entrant comes if u < lambda), one per firm slot, firms ordered by level from the top down (a firm on
-level l succeeds if u < rho(x(l, s))), and one for the shock (zeta = 1 if u <= delta). A small change of a policy then
+draws a fixed block of Nbar + 2 uniforms, as the simulator of the research code of the paper does: one for entry (the
+entrant comes if u < lambda), one per firm slot, firms ordered by level from the top down (a firm on level l
+succeeds if u < rho(x(l, s))), and one for the shock (zeta = 1 if u <= delta). A small change of a policy then
 leaves the random numbers of every path in place, so two solutions are compared under the same draws. The default
 draws binomials from one shared Generator (NumPy consumes no draw where n = 0 or p = 0), which keeps the outputs of
 notebook 00 unchanged.

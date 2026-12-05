@@ -16,7 +16,18 @@ share, but earn nothing that enters the model. Profits are those at the state be
 Solver: the fixed point m_omega <- 1 + sigma_omega(m) m_omega of Morrow and Skerlos (2011), whose map has zero own
 derivative at the root, from m = 1, until no markup changes by more than PRICE_TOL; then three Newton steps on the
 first-order conditions. The prices are unique (Caplin and Nalebuff 1991).
+
+Without a table of profits the deep learning method solves the game at each state where it needs a profit:
+`profit_jax` is the JAX version of the research code of the paper, 40 fixed-point iterations from m = 1, then 6
+Newton steps whose Jacobian J = diag(1 - sigma + m sigma) - (m sigma)(c sigma)^T is inverted by Sherman-Morrison.
+`GameProfit` wraps it as a pytree that jitted functions take as an argument.
 """
+import math
+from dataclasses import dataclass
+from functools import partial
+
+import jax
+import jax.numpy as jnp
 import numpy as np
 
 from . import params as P
@@ -80,3 +91,52 @@ def profit_table(Nbar, par, chunk=100_000):
         out[a:a + chunk] = np.where(s > 0, par.M * sigma * m, np.nan)
     out[:, 0] = np.nan
     return out
+
+
+def monopoly_profit(Nbar, par):
+    """The profit of one firm on level K with Nbar - 1 phantom products, the largest profit at cap Nbar: the value
+    bound of the design without a table is this over (1 - beta)."""
+    s = np.zeros((1, par.K + 1))
+    s[0, par.K] = 1
+    m, sigma = nash_markups(s, Nbar, par)
+    return float(par.M * sigma[0, par.K] * m[0, par.K])
+
+
+# ===================================================================================================== JAX
+def profit_jax(own, s, Nbar, par, dtype=jnp.float32, zeta=40, newton=6):
+    """pi(own, s) at state vectors (own (...), s (..., K + 1)), in `dtype`: the markup fixed point m <- 1 + sigma(m) m
+    from m = 1 for `zeta` iterations, then `newton` Newton steps on F = m (1 - sigma) - 1 with the Jacobian
+    diag(g) - (m sigma)(c sigma)^T, g = 1 - sigma + m sigma, inverted by Sherman-Morrison.
+    c holds the counts, with the Nbar - n(s) phantom products on level 0 (if par.phantom)."""
+    K = par.K
+    c = jnp.asarray(s, jnp.int32).astype(dtype)
+    n = c[..., 1:].sum(-1)
+    c = c.at[..., 0].set(jnp.maximum(Nbar - n, 0.0) if par.phantom else 0.0)
+    q = par.q_scale * jnp.arange(K + 1, dtype=dtype) + par.q_shift
+    w = par.wstar
+    a = jnp.where(q <= w, jnp.exp(jnp.minimum(q, w)), math.exp(w) * (2.0 - jnp.exp(w - q))) * math.exp(-par.mc)
+
+    def sigma(m):
+        e = a * jnp.exp(-m)
+        return e / (1.0 + (c * e).sum(-1, keepdims=True))
+    m = jax.lax.fori_loop(0, zeta, lambda i, m: 1.0 + sigma(m) * m, jnp.ones(c.shape, dtype))
+    for _ in range(newton):
+        sg = sigma(m)
+        F = m * (1.0 - sg) - 1.0
+        g = 1.0 - sg + m * sg
+        GF, Ga, b = F / g, m * sg / g, c * sg
+        m = m - (GF + Ga * (b * GF).sum(-1, keepdims=True) / (1.0 - (b * Ga).sum(-1, keepdims=True)))
+    pi = jnp.where(c > 0, par.M * m * sigma(m), 0.0)
+    return jnp.take_along_axis(pi, jnp.asarray(own, jnp.int32)[..., None], axis=-1)[..., 0]
+
+
+@partial(jax.tree_util.register_dataclass, data_fields=[], meta_fields=["Nbar", "par", "dtype"])
+@dataclass(frozen=True)
+class GameProfit:
+    """profit_fn(own, s) -> pi from the price game at each state (`profit_jax`), with no table of profits."""
+    Nbar: int
+    par: P.Params
+    dtype: object = jnp.float32
+
+    def __call__(self, own, s):
+        return profit_jax(own, s, self.Nbar, self.par, self.dtype)

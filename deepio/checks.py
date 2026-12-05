@@ -3,8 +3,10 @@ simulated moments against a reference. Every check prints the value and the tole
 and every failed check also print the hardware (`show_hardware` prints it up front).
 
 Two kinds of checks. Deterministic checks (a fixed point, one sweep, two implementations of one sweep) must pass on
-every machine and raise when they fail. Statistical checks (simulated moments) print PASS or FAIL and raise only when
-the environment variable DEEPIO_STRICT=1 is set (as in the tests).
+every machine and raise when they fail. Statistical checks (simulated moments, the accuracy of an NN solution) print
+PASS or FAIL and raise only when the environment variable DEEPIO_STRICT=1 is set (as in the tests). In QUICK mode
+(DEEPIO_QUICK=1, the CI size of the notebooks) a statistical check prints its value with "(QUICK: not checked)" and
+never raises, whatever DEEPIO_STRICT says: a QUICK run is too short to meet the thresholds.
 """
 import os
 import platform
@@ -43,7 +45,11 @@ def cpu_name():
 
 def device():
     """The machine in a few words: the CPU model, its cores, and the GPU (or TPU) that JAX uses, if any."""
-    s = f"{cpu_name()} ({os.cpu_count()} cores)"
+    try:
+        cores = len(os.sched_getaffinity(0))          # the cores this process may use (a Slurm job's, not the node's)
+    except AttributeError:                            # macOS has no sched_getaffinity
+        cores = os.cpu_count()
+    s = f"{cpu_name()} ({cores} cores)"
     try:
         import jax
         d = jax.devices()[0]
@@ -73,15 +79,22 @@ def show_hardware():
     _hardware_shown = True
 
 
-def report(name, value, tol, kind="deterministic", verbose=True):
+def report(name, value, tol, kind="deterministic", verbose=True, fmt=None):
     """Print `name: value (tolerance tol) PASS/FAIL` and return the outcome; raise on a failed deterministic check,
-    and on a failed statistical check when DEEPIO_STRICT=1. The hardware is printed with the first check of a session
-    (unless `show_hardware` printed it) and with every failed check."""
+    and on a failed statistical check when DEEPIO_STRICT=1. With DEEPIO_QUICK=1 a statistical check prints its value
+    with "(QUICK: not checked)", returns True and never raises. The hardware is printed with the first check of a
+    session (unless `show_hardware` printed it) and with every failed check. fmt (for example ".0f" for counts)
+    formats both the value and the tolerance; by default they print as .3e and .1e."""
     global _hardware_shown
+    shown = f"{value:{fmt}} (tolerance {tol:{fmt}})" if fmt else f"{value:.3e} (tolerance {tol:.1e})"
+    if kind == "statistical" and os.environ.get("DEEPIO_QUICK") == "1":
+        if verbose:
+            print(f"{name}: {shown} (QUICK: not checked)")
+        return True
     ok = bool(value <= tol)
     if verbose:
         hw = "" if ok and _hardware_shown else f"  [{hardware()}]"
-        print(f"{name}: {value:.3e} (tolerance {tol:.1e}) {'PASS' if ok else 'FAIL'}{hw}")
+        print(f"{name}: {shown} {'PASS' if ok else 'FAIL'}{hw}")
         _hardware_shown = True
     if not ok and (kind == "deterministic" or os.environ.get("DEEPIO_STRICT") == "1"):
         raise AssertionError(f"{name}: {value:.3e} > {tol:.1e}")

@@ -1,6 +1,6 @@
 """Write the shipped data of DeepIO from the research outputs (run once by the authors; readers never need it).
 
-Inputs (read-only, in the research tree Finite_player/output/pmnn/exact/):
+Inputs (read-only, in output/pmnn/exact/ of the research code of the paper, which is not public):
   polish/A_M5_N{4,5,6}_tol1e-8.npz   exact MPE at M = 5 in the labelled form of the Pakes-Gowrisankaran-McGuire
                                      package (one entry per slot), solved to a sup-norm change of 1e-8
   A_M<M>_N<cap>_moments.json          simulated moments of the exact MPE, 10 paths x 10,000 periods
@@ -9,7 +9,9 @@ Outputs:
   data/moments.json                   exact moments at M = 5 (caps 4-7) and M = 5-15, PM94 Table 1, PM01 Table III
   DATA.md                             source, date, tolerance and sha256 of every file
 
-python dev/make_data.py [--research /path/to/Finite_player]
+python dev/make_data.py [--research DIR]
+  DIR is the root folder of the research code of the paper (not public). The environment variable DEEPIO_RESEARCH
+  gives the default.
 """
 import argparse
 import datetime as dt
@@ -32,9 +34,10 @@ from deepio.states import from_labelled, state_space   # noqa: E402
 CAPS_SHIPPED = (4, 5, 6)
 PROFIT_SAMPLE = 2000
 CAPS_M5_MOMENTS = (4, 5, 6, 7)
+RESEARCH = 'research code of the paper (not public)'
 
 
-def convert(path, par, root):
+def convert(path, par):
     """A research labelled solution -> (Solution in counts form, meta)."""
     z = np.load(path)
     meta = json.loads(str(z['meta']))
@@ -49,7 +52,8 @@ def convert(path, par, root):
     V[:, 0] = par.phi
     sol = Solution(Nbar=D.shape[1], par=par, V=V, x=x, exit=chi, entry=z['isentry'] > 0.5)
     assert set(np.unique(z['isentry'])) <= {0.0, 1.0}, "entry decisions are not 0 or 1"
-    info = dict(research_file='Finite_player/' + os.path.relpath(path, root), research_tol=meta['tol'], research_final_sup=meta['final_sup'],
+    info = dict(research_file=os.path.basename(path), research_source=RESEARCH, research_tol=meta['tol'],
+        research_final_sup=meta['final_sup'],
         research_sweeps=meta['iterations'], research_polish_date=meta.get('polish', {}).get('date'),
         tied_slot_gap_value=gap_v, tied_slot_gap_x=gap_x, tied_slot_exit_split=int(gap_e))
     return sol, info
@@ -71,8 +75,11 @@ def strip_moments(d):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--research', default=os.path.expanduser('~/Desktop/work/Finite_player'))
+    ap.add_argument('--research', default=os.environ.get('DEEPIO_RESEARCH'),
+                    help='root folder of the research code of the paper (not public); default: $DEEPIO_RESEARCH')
     a = ap.parse_args()
+    if not a.research:
+        ap.error('--research DIR (or the environment variable DEEPIO_RESEARCH) is required')
     exact = os.path.join(a.research, 'output', 'pmnn', 'exact')
     par = P.params()
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -80,7 +87,7 @@ def main():
     rows = []
     for N in CAPS_SHIPPED:
         src = os.path.join(exact, 'polish', f'A_M5_N{N}_tol1e-8.npz')
-        sol, info = convert(src, par, a.research)
+        sol, info = convert(src, par)
         assert info['tied_slot_exit_split'] == 0, "a state splits the exit decision of one level"
         out = DATA_DIR / f'pm_M5_N{N}.npz'
         save_solution(out, sol, created=today, tol=P.TOL_TIGHT, **info)
@@ -99,7 +106,7 @@ def main():
     i6, l6 = sp6.row_state[pick], sp6.row_level[pick]
     ppath = DATA_DIR / 'profits_reference.npz'
     np.savez_compressed(ppath, N3_profit=prof[3], N6_state=i6, N6_level=l6, N6_profit=prof[6][i6, l6],
-                        meta=json.dumps(dict(source='Finite_player/output/pmnn/exact/polish/A_M5_N{3,6}_tol1e-8.npz',
+                        meta=json.dumps(dict(source=f'A_M5_N{{3,6}}_tol1e-8.npz of the {RESEARCH}',
                                              created=today, M=par.M)))
     print(f'profits_reference.npz: {os.path.getsize(ppath) / 1e3:.1f} KB')
 
@@ -124,7 +131,8 @@ def main():
                      'mean, min and max over paths. Rates in percent of periods; invest_mean is total investment '
                      'per period. selected_cap: the smallest cap at which fewer than 1 percent of periods start '
                      'at the cap.'),
-        source='Finite_player/output/pmnn/exact/A_M<M>_N<cap>_moments.json', created=today,
+        source=f'A_M<M>_N<cap>_moments.json of the {RESEARCH}; the published tables from deepio/params.py',
+        created=today,
         exact_M5={str(N): by_m[5][N] for N in CAPS_M5_MOMENTS},
         exact_by_M=exact_by_m,
         PM94_table1=P.PM94_TABLE1, PM94_invest=P.PM94_INVEST, PM01_exact_M5_pct=P.PM01_EXACT_M5_PCT,
@@ -139,25 +147,26 @@ def main():
     lines = [
         '# Data shipped with DeepIO',
         '',
-        f'Written by `dev/make_data.py` on {today} from the research outputs of Xu and Yang '
-        '(`Finite_player/output/pmnn/exact/`), which readers do not need. `deepio.data` loads the files, and the '
-        'tests check every hash below.',
+        f'The exact solutions, profits and moments were written by `dev/make_data.py` on {today} from outputs of the '
+        f'{RESEARCH}, which readers do not need. The other rows name the script that wrote the file. `deepio.data` '
+        'loads the files, and the tests check every hash below.',
         '',
         '| File | Content | Source | Tolerance | Size | sha256 |',
         '|---|---|---|---|---|---|',
     ]
     for name, info, sol in rows:
         lines.append(f'| `data/{name}` | exact MPE at M = 5, Nbar = {sol.Nbar}: {sol.space.S:,} industry states, '
-                     f'{sol.space.R:,} state vectors | `{info["research_file"]}` (polished {info["research_polish_date"]}) '
+                     f'{sol.space.R:,} state vectors | `{info["research_file"]}` of the {RESEARCH}, polished '
+                     f'{info["research_polish_date"]} '
                      f'| sup-norm change {info["research_final_sup"]:.1e} < 1e-8 | '
                      f'{os.path.getsize(DATA_DIR / name) / 1e6:.2f} MB | {sha256(DATA_DIR / name)} |')
     lines.append(f'| `data/profits_reference.npz` | research profits pi(omega, s) at every state vector with Nbar = 3 '
                  f'and at {PROFIT_SAMPLE} random state vectors with Nbar = 6 (tests of the price game) | '
-                 f'`Finite_player/output/pmnn/exact/polish/A_M5_N{{3,6}}_tol1e-8.npz` | prices to machine precision | '
+                 f'`A_M5_N{{3,6}}_tol1e-8.npz` of the {RESEARCH} | prices to machine precision | '
                  f'{os.path.getsize(ppath) / 1e3:.0f} KB | {sha256(ppath)} |')
     lines.append(f'| `data/moments.json` | exact moments at M = 5 (caps 4-7) and M = 5-15; PM94 Table 1; PM01 '
-                 f'Table III | `Finite_player/output/pmnn/exact/A_M<M>_N<cap>_moments.json`; '
-                 f'`Finite_player/code/pmnn/pm_params.py` | '
+                 f'Table III | `A_M<M>_N<cap>_moments.json` of the {RESEARCH}; the published tables from '
+                 f'`deepio/params.py` | '
                  f'solutions to 1e-5 | {os.path.getsize(mpath) / 1e3:.0f} KB | {sha256(mpath)} |')
     # keep the rows that other scripts write (dev/make_timing_reference.py)
     own = {name for name, _, _ in rows} | {'profits_reference.npz', 'moments.json'}

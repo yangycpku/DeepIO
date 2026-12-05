@@ -14,7 +14,7 @@
 # %% [markdown]
 # **Running on Colab?** Run the setup cell below to clone the repository and install the `deepio` package. While the
 # repository is private, store a read-only GitHub token as the Colab secret `GH_TOKEN` (key icon in the left bar) and
-# give this notebook access to it.
+# give this notebook access to it. A CPU runtime is enough.
 
 # %% jupyter={"source_hidden": true} cellView="form"
 #@title Colab setup (run once; outside Colab this cell does nothing)
@@ -42,21 +42,27 @@ def clone_repository(target, url="https://github.com/yangycpku/DeepIO.git", ref=
         env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.extraHeader",
                    GIT_CONFIG_VALUE_0=f"Authorization: Basic {auth}")
         secrets = [token, auth]
-    result = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", ref, url, target], env=env,
-                            capture_output=True, text=True)
-    message = result.stderr
-    for secret in secrets:
-        message = message.replace(secret, "***")
-    token = auth = env = secrets = None                # drop the secrets before an error can show the local variables
-    if result.returncode:
-        shutil.rmtree(target, ignore_errors=True)
+    returncode, message = 1, "interrupted"
+    try:
+        result = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", ref, url, target], env=env,
+                                capture_output=True, text=True)
+        returncode, message = result.returncode, result.stderr
+        for secret in secrets:
+            message = message.replace(secret, "***")
+    finally:                                           # also after an interrupt: drop the secrets and a partial clone
+        token = auth = env = secrets = secret = result = None
+        if returncode:
+            shutil.rmtree(target, ignore_errors=True)
+    if returncode:
         raise RuntimeError("git clone failed: " + message)
 
 
 if "google.colab" in sys.modules:
     REPO = "/content/DeepIO"
-    os.environ["XLA_FLAGS"] = (os.environ.get("XLA_FLAGS", "")
-                               + " --xla_gpu_autotune_level=0 --xla_gpu_enable_triton_gemm=false").strip()
+    # If a float64 computation crashes on a G4 GPU with CUDA_ERROR_ILLEGAL_ADDRESS (seen with some JAX versions),
+    # uncomment the next line, restart the runtime and run the notebook again. The line turns off GEMM autotuning, at
+    # about 50 percent more time per iteration.
+    # os.environ["XLA_FLAGS"] = "--xla_gpu_autotune_level=0 --xla_gpu_enable_triton_gemm=false"
     if not os.path.isdir(REPO):
         clone_repository(REPO)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "-e", REPO], check=True)
@@ -73,8 +79,8 @@ if "google.colab" in sys.modules:
 # ## The model
 #
 # Firms discount profits by $\beta$. Each incumbent sells one product of quality level $\omega_i \in \{1, \dots, K\}$.
-# The industry state $s = (s_1, \dots, s_K)$ counts the incumbents on each level, at most the cap $\bar N$ in total,
-# and firm $i$'s state vector is $(\omega_i, s)$.
+# The industry state $s = (s_1, \dots, s_K)$ counts the incumbents on each level, $n(s) = s_1 + \dots + s_K$ in all,
+# at most the cap $\bar N$, and firm $i$'s state vector is $(\omega_i, s)$.
 #
 # **Product market.** Logit demand from $M$ consumers, who each buy one product or the outside good, gives firm $i$
 # the share $\sigma_i(p) = e^{g(\omega_i) - p_i} / \big(1 + \sum_{j} e^{g(\omega_j) - p_j}\big)$, where $g$ is the
@@ -120,9 +126,9 @@ if "google.colab" in sys.modules:
 # In (Ve) the incumbents invest $x(l, s^x)$, and $s'^{e}$ includes the entrant. A symmetric MPE is a pair
 # $(V, \alpha)$ that satisfies (bellman) to (chi) at every state vector and (Ve) and (lambda) at every post-exit state.
 #
-# Quality levels follow the numbering of the Pakes-Gowrisankaran-McGuire (1993) package, one above that of Pakes
-# and McGuire (1994): the entry level is $\omega^e = 5$, and $g(\omega) = 3\omega - 7$ up to level 6 and
-# $12 + \ln(2 - e^{19 - 3\omega})$ above.
+# Quality levels follow the numbering of the Pakes-Gowrisankaran-McGuire (1993) Matlab package (the PGM package below),
+# one above that of Pakes and McGuire (1994): the entry level is $\omega^e = 5$, and $g(\omega) = 3\omega - 7$ up to
+# level 6 and $12 + \ln(2 - e^{19 - 3\omega})$ above.
 
 # %%
 import os
@@ -160,10 +166,10 @@ print(f"Nbar = {Nbar}: {(par.K + 1) ** Nbar:,} ordered profiles, {sp.S:,} indust
 # %% [markdown]
 # ## The price game
 #
-# Profits enter the dynamic game only through $\pi(\omega, s)$, computed once per state. Firms on one level charge
-# one price, so we iterate (foc), rearranged as $m \leftarrow 1 + \sigma(m)\, m$, on one markup
-# $m_\omega = p_\omega - \mathit{mc}$ per level. As in the package (`par.phantom`), the $\bar N - n(s)$ missing firms
-# are priced as products on level 0, which moves profits by less than $10^{-4}$.
+# Profits enter the dynamic game only through $\pi(\omega, s)$, computed once per state. Firms on one level charge one
+# price, so we iterate (foc), rearranged as $m \leftarrow 1 + \sigma(m)\, m$, on one markup
+# $m_\omega = p_\omega - \mathit{mc}$ per level. As in the PGM package (`par.phantom`), the $\bar N - n(s)$ missing
+# firms are priced as products on level 0, which moves profits by less than $10^{-4}$.
 
 # %%
 def exp_g(omega, par):
@@ -206,11 +212,11 @@ profit_ours = np.array([profits(s, Nbar, par) for s in sp.s.astype(np.int64)])  
 #    second term in (bellman).
 # 3. **Exit.** $\chi$ by (chi), and $V = \max\{\phi, \text{value of staying}\}$.
 #
-# We follow two rules of the Pakes-Gowrisankaran-McGuire package, which do not change the MPE at $M = 5$. A firm
-# exits if staying is worth at most $\phi$ on its level or on any higher level (`exit_decisions`). Entry is read at
-# the post-exit state of the policies, which leaves the firm out if its policy is to exit (`continuation_values`).
-# The package updates the firms of a state from the top level down, and our sweep updates them all at once. The check
-# of the fixed point shows that both orders reach the shipped MPE.
+# We follow two rules of the PGM package, which do not change the MPE at $M = 5$. A firm exits if staying is worth at
+# most $\phi$ on its level or on any higher level (`exit_decisions`). Entry is read at the post-exit state of the
+# policies, which leaves the firm out if its policy is to exit (`continuation_values`). The PGM package updates the
+# firms of a state from the top level down, and our sweep updates them all at once. The check of the fixed point shows
+# that both orders reach the shipped MPE.
 
 # %%
 def rho_of(x, par):
@@ -262,7 +268,7 @@ def continuation_values(omega, i, V, x, chi, lam, sp, par):
     if not chi[i, omega]:
         n[omega] -= 1
     room = n.sum() + 1 < sp.Nbar                         # can an entrant join the firm and its rivals?
-    p_entry = float(lam[sp.index(s_post)]) if room else 0.0      # entry read at s_post, the package's rule
+    p_entry = float(lam[sp.index(s_post)]) if room else 0.0      # entry read at s_post, the PGM package's rule
     rho = np.where(s > 0, rho_of(np.nan_to_num(x[i]), par), 0.0)     # a rival on level l invests x(l, s)
     W = np.zeros(2)
     for u, p_u in rival_outcomes(n, rho):
@@ -291,7 +297,7 @@ def entry_value(j, V, x, sp, par):
 
 
 def exit_decisions(v_stay, occupied, phi):
-    """Exit, equation (chi), in the package's order: a firm exits if staying is worth at most phi on its level or on
+    """Exit, equation (chi), in the PGM package's order: a firm exits if staying is worth at most phi on its level or on
     any higher level of its state."""
     exits_here = occupied & (v_stay <= phi)
     exit_at_or_above = np.cumsum(exits_here[:, ::-1], axis=1)[:, ::-1] > 0
@@ -316,22 +322,22 @@ def sweep(V, x, chi, profit, sp, par):
     return V_new, np.where(chi_new, 0.0, x_new), chi_new, lam
 
 # %% [markdown]
-# We check our price game and sweep against the package's profits and `C.sweep_numpy` on a table far from the fixed
-# point, where the sweep changes exit and entry decisions: the shipped exact MPE at $\bar N = 4$ with random factors on
-# every investment and every $V - \phi$.
+# We check our price game and sweep against those of `deepio`, our package (its profits and `C.sweep_numpy`), on a table
+# far from the fixed point, where the sweep changes exit and entry decisions: the shipped exact MPE at $\bar N = 4$ with
+# random factors on every investment and every $V - \phi$.
 
 # %%
 exact4 = data.load_solution(4)
-tab4 = C.make_table(Nbar, par)                           # the package: profits and the successor index at Nbar = 4
+tab4 = C.make_table(Nbar, par)                           # deepio: profits and the successor index at Nbar = 4
 rng = np.random.default_rng(0)
 V0 = par.phi + (exact4.V - par.phi) * rng.uniform(-1.0, 1.5, exact4.V.shape)    # some values fall below phi
 V0[:, 0] = par.phi
 x0 = exact4.x * rng.uniform(0.5, 1.5, exact4.x.shape)
 chi0 = exit_decisions(V0, sp.occupied, par.phi)
 V1, x1, chi1, lam1 = sweep(V0, x0, chi0, profit_ours, sp, par)          # our price game and sweep
-pkg = C.sweep_numpy(V0, x0, chi0, tab4)                                 # the package's
+pkg = C.sweep_numpy(V0, x0, chi0, tab4)                                 # deepio's
 gap = max(np.nanmax(np.abs(V1 - pkg[0])), np.nanmax(np.abs(x1 - pkg[1]))) / np.nanmax(np.abs(pkg[0]))
-checks.report("our price game and sweep vs the package, sup of |dV| and |dx| / max |V|", gap, checks.TOL_SAME_SWEEP)
+checks.report("our price game and sweep vs deepio, sup of |dV| and |dx| / max |V|", gap, checks.TOL_SAME_SWEEP)
 assert np.array_equal(chi1, pkg[2]) and np.array_equal(lam1, pkg[3]), "exit or entry decisions differ"
 print(f"the sweep changes {int(((chi1 != chi0) & sp.occupied).sum()):,} exit decisions and sets "
       f"{int(lam1.sum()):,} entries; both sweeps agree on every decision")
@@ -341,7 +347,7 @@ print(f"the sweep changes {int(((chi1 != chi0) & sp.occupied).sum()):,} exit dec
 #
 # Pakes and McGuire solve $\bar N = 1, 2, \dots$ in turn, each cap from the solution with one firm fewer
 # (`C.initial_values`). At each cap we sweep until no value changes by more than $10^{-5}$. Our loop uses the
-# package's vectorized sweep, which computes the same sweep as ours (the check above) about 60 times faster.
+# vectorized sweep of deepio, which computes the same sweep as ours (the check above) about 60 times faster.
 
 # %%
 def cap_loop(Nbar_max, par, tol=P.TOL):
@@ -440,53 +446,3 @@ if not QUICK:                                            # QUICK mode: shorter p
 #
 # Notebook 01 runs the same sweep in JAX and checks it against this notebook at $\bar N = 4$. It then measures how the
 # time to convergence grows with $\bar N$, the curse of dimensionality that the deep learning method addresses.
-#
-# ## Exercises
-#
-# 1. **The investment rule.** Check (x), including the corner $x = 0$ when $\Delta W \le 1/(\beta a)$, against a
-#    numerical maximization of $-x + \beta \rho(x) \Delta W$ for random values of $\Delta W$.
-# 2. **A higher entry cost.** Raise $\phi^e$ from 0.2 to 0.4 (`par.replace(phi_e=0.4)`), run the cap loop to
-#    $\bar N = 4$ and simulate. How does the number of firms shift, and does the cap still bind?
-#
-# Worked solutions follow. Try the exercises first.
-
-# %% [markdown]
-# ---
-# ## Worked solutions
-#
-# **Exercise 1.** We maximize with a bounded scalar search (Brent's method). The objective is concave in $x$, so the
-# search finds the global maximum. The objective is flat at its maximum, so the search locates the maximizer only to
-# about the square root of machine precision times the scale of $x$.
-
-# %% tags=["solution"] jupyter={"source_hidden": true} cellView="form"
-#@title Worked solution (double-click to show the code)
-from scipy.optimize import minimize_scalar
-
-rng = np.random.default_rng(1)
-dW = np.concatenate([rng.uniform(0.0, 1.0 / (par.beta * par.a), 20), rng.uniform(0.0, 60.0, 200)])
-x_formula = invest(dW, par)
-x_numeric = np.empty_like(dW)
-for k, d in enumerate(dW):
-    objective = lambda x: -(-x + par.beta * rho_of(x, par) * d)          # minimize the negative
-    res = minimize_scalar(objective, bounds=(0.0, 20.0), method="bounded", options=dict(xatol=1e-12))
-    x_numeric[k] = res.x
-print(f"{len(dW)} draws of DeltaW in [0, {dW.max():.0f}], {int((dW <= 1 / (par.beta * par.a)).sum())} of them below "
-      f"1 / (beta a) = {1 / (par.beta * par.a):.3f}")
-print(f"largest gap between equation (x) and the numerical maximizer: {np.max(np.abs(x_formula - x_numeric)):.1e}")
-print(f"largest numerical maximizer where DeltaW <= 1 / (beta a): {x_numeric[dW <= 1 / (par.beta * par.a)].max():.1e}")
-
-# %% [markdown]
-# **Exercise 2.** A higher entry cost makes entry worth less, so the entrant enters at fewer post-exit states. The
-# industry spends more periods with 3 firms and fewer with 4, and entry and exit become rarer. The cap still binds at
-# $\bar N = 4$, because more than 1 percent of periods start with 4 firms.
-
-# %% tags=["solution"] jupyter={"source_hidden": true} cellView="form"
-#@title Worked solution (double-click to show the code)
-par_hi = par.replace(phi_e=0.4)
-sim_hi = simulate.summarize(simulate.simulate(cap_loop(Nbar, par_hi)[-1], T=T, seed=0))
-print(f"\npercent of periods with n firms at Nbar = {Nbar}")
-print(f"{'n':>2} {'phi_e = ' + str(par.phi_e):>12} {'phi_e = ' + str(par_hi.phi_e):>12}")
-for n in range(1, Nbar + 1):
-    print(f"{n:>2} {sim4['firms_pct'][n]['mean']:12.2f} {sim_hi['firms_pct'][n]['mean']:12.2f}")
-print(f"mean number of firms: {sim4['firms_mean']['mean']:.2f} -> {sim_hi['firms_mean']['mean']:.2f}; periods with "
-      f"entry or exit: {sim4['entry_or_exit']['mean']:.1f} -> {sim_hi['entry_or_exit']['mean']:.1f} percent")

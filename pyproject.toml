@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "jupytext", "nbclient", "ipykernel", "nbmake"]
+dev = ["pytest", "jupytext", "nbclient", "nbformat", "ipykernel"]
 
 [project.urls]
 Repository = "https://github.com/yangycpku/DeepIO"
