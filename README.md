@@ -5,7 +5,6 @@ It teaches the paper's deep learning method on the Pakes and McGuire (1994) qual
 It is written for readers who know Ericson-Pakes models but have not trained neural networks (NNs) or used JAX.
 
 **Status (December 2026).** Notebooks 00 to 04 are ready: the conventional method in NumPy and in JAX, and the deep learning method in three steps.
-A porting guide is in preparation.
 
 **Start here:** notebook 00, [on GitHub](tutorials/00_conventional_numpy.ipynb) or [in Colab](https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/00_conventional_numpy.ipynb).
 
