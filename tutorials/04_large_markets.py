@@ -94,10 +94,10 @@ if "google.colab" in sys.modules:
 # for a fixed 40 iterations so that the computation has a fixed length, and then take six Newton steps on
 # $m (1 - \sigma(m)) - 1 = 0$. The Jacobian of this system is a diagonal matrix plus a matrix of rank one, so each
 # Newton step solves it in closed form (the Sherman-Morrison formula). The profit is
-# $\pi(\omega, s) = M \sigma_\omega m_\omega$. The $\bar N - n(s)$ missing firms are priced as products on level 0, as in
-# the table. The function below is the package's `static_game.profit_jax`. The tests compare it with deepio's NumPy
-# solver, which notebook 00 checks, at every state vector with $\bar N = 3$ to 6 and at random states with $M = 20$
-# and $\bar N = 15$.
+# $\pi(\omega, s) = M \sigma_\omega m_\omega$. The $\bar N - n(s)$ missing firms are priced as products on level 0, as
+# in the table. The function below is the package's `static_game.profit_jax`. The tests compare it with the package's
+# NumPy solver, which notebook 00 checks, at every state vector with $\bar N = 3$ to 6 and at random states with
+# $M = 20$ and $\bar N = 15$.
 
 # %%
 import math

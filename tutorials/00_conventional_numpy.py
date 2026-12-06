@@ -324,32 +324,35 @@ def iteration(V, x, chi, profit, sp, par):
     return V_new, np.where(chi_new, 0.0, x_new), chi_new, lam
 
 # %% [markdown]
-# We check our price game and iteration against those of `deepio`, our package (its profits and `C.iteration_numpy`), on
-# a table far from the fixed point, where the iteration changes exit and entry decisions: the shipped exact MPE at
-# $\bar N = 4$ with random factors on every investment and every $V - \phi$.
+# The same price game and iteration are in `deepio`, the Python package of this repository, which the later notebooks
+# use (its profits and `C.iteration_numpy`). We run this notebook's iteration and the package's once from the same
+# table and compare the results. The table is far from the fixed point, so the iteration changes exit and entry
+# decisions: the shipped exact MPE at $\bar N = 4$ with random factors on every investment and every $V - \phi$.
 
 # %%
 exact4 = data.load_solution(4)
-tab4 = C.make_table(Nbar, par)                           # deepio: profits and the successor index at Nbar = 4
+tab4 = C.make_table(Nbar, par)                           # the package: profits and the successor index at Nbar = 4
 rng = np.random.default_rng(0)
 V0 = par.phi + (exact4.V - par.phi) * rng.uniform(-1.0, 1.5, exact4.V.shape)    # some values fall below phi
 V0[:, 0] = par.phi
 x0 = exact4.x * rng.uniform(0.5, 1.5, exact4.x.shape)
 chi0 = exit_decisions(V0, sp.occupied, par.phi)
-V1, x1, chi1, lam1 = iteration(V0, x0, chi0, profit_ours, sp, par)          # our price game and iteration
-pkg = C.iteration_numpy(V0, x0, chi0, tab4)                                 # deepio's
+V1, x1, chi1, lam1 = iteration(V0, x0, chi0, profit_ours, sp, par)          # this notebook's price game and iteration
+pkg = C.iteration_numpy(V0, x0, chi0, tab4)                                 # the package's
 gap = max(np.nanmax(np.abs(V1 - pkg[0])), np.nanmax(np.abs(x1 - pkg[1]))) / np.nanmax(np.abs(pkg[0]))
-checks.report("our price game and iteration vs deepio, sup of |dV| and |dx| / max |V|", gap, checks.TOL_SAME_ITERATION)
+checks.report("this notebook vs the package, sup of |dV| and |dx| / max |V|", gap, checks.TOL_SAME_ITERATION)
 assert np.array_equal(chi1, pkg[2]) and np.array_equal(lam1, pkg[3]), "exit or entry decisions differ"
 print(f"the iteration changes {int(((chi1 != chi0) & sp.occupied).sum()):,} exit decisions and sets "
-      f"{int(lam1.sum()):,} entries; ours and deepio's agree on every decision")
+      f"{int(lam1.sum()):,} entries; this notebook and the package make the same exit and entry decisions "
+      f"at every state")
 
 # %% [markdown]
 # ## The cap loop
 #
 # Pakes and McGuire solve $\bar N = 1, 2, \dots$ in turn, each cap from the solution with one firm fewer
-# (`C.initial_values`). At each cap we iterate until no value changes by more than $10^{-5}$. Our loop uses the
-# vectorized iteration of deepio, which computes the same iteration as ours (the check above) about 60 times faster.
+# (`C.initial_values`). At each cap we iterate until no value changes by more than $10^{-5}$. The loop uses the
+# package's vectorized iteration, which gives the same result as this notebook's (the check above) about 60 times
+# faster.
 
 # %%
 def cap_loop(Nbar_max, par, tol=P.TOL):

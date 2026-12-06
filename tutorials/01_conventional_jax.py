@@ -211,7 +211,7 @@ def make_iteration(Nbar, profit):
 # %% [markdown]
 # ## The check
 #
-# Notebook 00 checked its iteration against the NumPy iteration of deepio. From the shipped exact MPE at $\bar N = 4$,
+# Notebook 00 checked its iteration against the package's NumPy iteration. From the shipped exact MPE at $\bar N = 4$,
 # our JAX iteration must give the result of the NumPy iteration to round-off, with every exit and entry decision equal.
 # The cell also times the first call, which compiles, and the second.
 
@@ -233,10 +233,10 @@ print(f"every exit and entry decision agrees ({int(ref[2].sum()):,} exits, {int(
 # ## The cap loop and its cost
 #
 # The cap loop of notebook 00 solves $\bar N = 1, 2, \dots$ in turn, each cap from the solution with one firm fewer. We
-# run it in JAX with deepio's `C.solve_caps(..., backend="jax")`. Its iteration does what ours does, with one shortcut
-# that only a table allows: it lists the successor states of every state vector and their rows once per cap, so that
-# each iteration only recomputes their probabilities. (`tests/test_conventional.py` checks that the shortcut does not
-# change the iteration.) For each cap we record the setup (the profit table, the successor index and the starting
+# run it in JAX with the package's `C.solve_caps(..., backend="jax")`. Its iteration does what ours does, with one
+# shortcut that only a table allows: it lists the successor states of every state vector and their rows once per cap, so
+# that each iteration only recomputes their probabilities. (`tests/test_conventional.py` checks that the shortcut does
+# not change the iteration.) For each cap we record the setup (the profit table, the successor index and the starting
 # values), the compilation and the iterations. Each cap starts from the previous one, so the time to convergence at
 # $\bar N$ adds up the caps from 1 to $\bar N$.
 
