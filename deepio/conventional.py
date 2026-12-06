@@ -5,7 +5,7 @@ Pakes-Gowrisankaran-McGuire package as the research code runs it (Appendix B.2 o
 
   * Exit. Each firm compares the value of staying with the scrap value phi, equation (chi). The package breaks
     ties by a fixed order: a firm exits if staying is worth at most phi or if a firm on a higher level exits
-    (the "cascade"). So in a sweep, every firm on or below the highest level where staying is worth <= phi exits.
+    (the "cascade"). So in an iteration, every firm on or below the highest level where staying is worth <= phi exits.
   * Entry. The potential entrant decides at the post-exit state of the current exit policy, equations (Ve) and
     (lambda): it pays phi^e, does not invest in its first period, and appears on omega^e - zeta next period; the
     incumbents keep their levels, invest x(l, s^x) at the post-exit state s^x and do not exit. It enters if
@@ -16,18 +16,19 @@ Pakes-Gowrisankaran-McGuire package as the research code runs it (Appendix B.2 o
     outcome. A firm on level K that succeeds stays on K; a firm that falls to level 0 gets phi.
   * Investment, equation (x), in the package's form: r = 1 / (beta a DeltaW) if DeltaW > 0 and 1 otherwise, clipped
     to [R_FLOOR, 1]; the success probability is rho = 1 - sqrt(r) and x = rho / (a (1 - rho)).
-  * Updates. Every state is updated from the tables of the previous sweep (Gauss-Jacobi across states). The package
+  * Updates. Every state is updated from the tables of the previous iteration (Gauss-Jacobi across states). The package
     also updates the firms within a state from the top level down, so that a lower firm sees the new investment of
     the firms above it; we update all firms of a state at once (Jacobi), which reaches the same fixed point in about
-    the same number of sweeps in the research runs.
+    the same number of iterations in the research runs.
   * The cap loop. The method solves Nbar = 1, 2, ... in turn, each started from the solution with one firm fewer,
     and stops at each cap when no value changes by more than a tolerance (sup norm).
 
-Two implementations compute the same sweep:
-  NumPy  `sweep_numpy`: vectorized over state vectors with a precomputed index of every successor state (tables only).
+Two implementations compute the same iteration:
+  NumPy  `iteration_numpy`: vectorized over state vectors with a precomputed index of every successor state
+         (tables only).
   JAX    `bellman(value_fn, own, s, ...)`: the right side of equation (bellman) at a batch of state vectors for ANY
          next-period value function value_fn(omega', s') -- a table lookup here, an NN in the deep learning method.
-         `JaxSweep` applies it to the whole table (method="generic"), or uses the precomputed successor index
+         `JaxIteration` applies it to the whole table (method="generic"), or uses the precomputed successor index
          (method="fast", a table-only path tested equal to the generic one).
 The conventional method needs float64 (values reach about 190, where the spacing of float32 numbers exceeds the
 tolerance 1e-5), so this module turns on float64 in JAX; NN code asks for float32 explicitly.
@@ -112,7 +113,7 @@ def initial_values(Nbar, par, prev=None):
     """Starting values of the cap Nbar, as Pakes and McGuire start them (eql_ma.m).
 
     Without a previous solution: V = 1 + 0.1 (i + 1) at the state with index i, x = 0 (the package's start; the
-    package also gives empty slots this value, so only its first sweep differs from ours).
+    package also gives empty slots this value, so only its first iteration differs from ours).
     From the solution `prev` with one firm fewer: a state with fewer than Nbar firms takes its own values; at a
     state with Nbar firms, the firm on omega takes its value at the state without its lowest rival. (The package
     drops the lowest slot, or the second lowest for the firm in the lowest slot, which is the same rule.)"""
@@ -149,7 +150,7 @@ class SuccessorTable:
     counts per group is a mixed-radix number with digits u[r, c, g] in 0..cnt; valid[r, c] marks the combinations
     that exist. idx[r, c, e, zeta, nu] is the index of the next industry state s' for entry outcome e, common shock
     zeta and own outcome nu. room[r] is False when the row's state already holds Nbar firms (no entrant fits).
-    When rivals exit, the sweep reads the row of the post-exit state vector instead (equation (W): only the rivals
+    When rivals exit, the iteration reads the row of the post-exit state vector instead (equation (W): only the rivals
     that stay move on), so this one table serves every exit policy."""
     lev: np.ndarray
     cnt: np.ndarray
@@ -251,10 +252,10 @@ def _binom_table(nmax):
     return np.array([[comb(n, k) for k in range(nmax + 1)] for n in range(nmax + 1)], dtype=np.float64)
 
 
-# ===================================================================================== one sweep in NumPy
+# ===================================================================================== one iteration in NumPy
 @dataclass(frozen=True, eq=False)
 class Table:
-    """What a sweep at cap Nbar needs besides the values and policies: the states, the profits, the successors."""
+    """What an iteration at cap Nbar needs besides the values and policies: the states, the profits, the successors."""
     Nbar: int
     par: P.Params
     profit: np.ndarray
@@ -299,8 +300,8 @@ def post_exit_rows(s, own, chi_rows, T, xp=np):
     return rank(post, T, xp), rank(tilde, T, xp)
 
 
-def sweep_numpy(V, x, chi, tab, chunk=16384):
-    """One sweep of the conventional method on the whole table (NumPy). Returns (V', x', chi', lambda, info)."""
+def iteration_numpy(V, x, chi, tab, chunk=16384):
+    """One iteration of the conventional method on the whole table (NumPy). Returns (V', x', chi', lambda, info)."""
     par, sp, sc = tab.par, tab.space, tab.succ
     lam, Ve = entry_numpy(V, x, tab)
     v_new, x_new = sp.empty_table(), sp.empty_table()
@@ -410,13 +411,13 @@ def entry_value(value_fn, s_post, x_post, par, Nbar, successors=successors):
     return par.beta * expect(value_fn, own_n, s_n, w, par.phi)[:, 0]
 
 
-class JaxSweep:
-    """One sweep of the conventional method in JAX on the table at cap Nbar.
+class JaxIteration:
+    """One iteration of the conventional method in JAX on the table at cap Nbar.
 
     method="generic": every expectation goes through `bellman` and `entry_value` with the table lookup
     `table_value_fn` (the path the deep learning method reuses with an NN). method="fast": the expectations read
-    the precomputed successor index of `successor_table`, as `sweep_numpy` does. State vectors are processed in
-    chunks of `chunk` rows (jax.lax.map) to bound memory. The tables enter the compiled sweep as arguments, not as
+    the precomputed successor index of `successor_table`, as `iteration_numpy` does. State vectors are processed in
+    chunks of `chunk` rows (jax.lax.map) to bound memory. The tables enter the compiled iteration as arguments, not as
     constants, so compiling is quick and the arrays are not copied into the program."""
 
     def __init__(self, tab, method="fast", chunk=4096):
@@ -437,23 +438,23 @@ class JaxSweep:
             c.update(lev=sc.lev, cnt=sc.cnt, u=sc.u, valid=sc.valid, idx=sc.idx, room=sc.room, own_next=sc.own_next,
                      entrant_row=sc.entrant_row)
         self.consts = {k: jnp.asarray(v) for k, v in c.items()}
-        self._step = jax.jit(self._sweep)
+        self._step = jax.jit(self._iteration)
         self._compiled = None
 
     def compile(self, V, x, chi):
-        """Compile the sweep for tables shaped like (V, x, chi); returns the seconds it took."""
+        """Compile the iteration for tables shaped like (V, x, chi); returns the seconds it took."""
         t = time.perf_counter()
         self._compiled = self._step.lower(self.consts, jnp.asarray(V), jnp.asarray(x), jnp.asarray(chi)).compile()
         return time.perf_counter() - t
 
     def __call__(self, V, x, chi):
-        """One sweep: (V, x, chi) -> (V', x', chi', lambda), all JAX arrays."""
+        """One iteration: (V, x, chi) -> (V', x', chi', lambda), all JAX arrays."""
         if self._compiled is None:
             self.compile(V, x, chi)
         return self._compiled(self.consts, V, x, chi)
 
     # ---------------------------------------------------------------------------------------------------------
-    def _sweep(self, c, V, x, chi):
+    def _iteration(self, c, V, x, chi):
         par = self.par
         S, K1 = c['s'].shape
         xz = jnp.where(c['occ'], x, 0.0)
@@ -508,7 +509,7 @@ def solve(Nbar, par=None, tol=P.TOL, start=None, backend="numpy", maxit=P.MAXIT,
     """Value function iteration at cap Nbar until the sup-norm change of the values falls below tol.
 
     start: None (the package's start), a Solution with Nbar - 1 firms (the cap loop), or a tuple (V, x, chi).
-    backend: "numpy" or "jax". Returns a Solution whose info holds the sweep count, the sup-norm history and timings
+    backend: "numpy" or "jax". Returns a Solution whose info holds the iteration count, the sup-norm history and timings
     (setup, compile and solve seconds)."""
     par = par or P.params()
     t0 = time.perf_counter()
@@ -522,32 +523,32 @@ def solve(Nbar, par=None, tol=P.TOL, start=None, backend="numpy", maxit=P.MAXIT,
     info = dict(backend=backend, tol=tol, setup_s=time.perf_counter() - t0, compile_s=0.0)
     if backend == "jax":
         kw = {} if chunk is None else dict(chunk=chunk)
-        sweep = JaxSweep(tab, method=jax_method, **kw)
+        iteration = JaxIteration(tab, method=jax_method, **kw)
         Vj, xj, chij = jnp.asarray(V), jnp.asarray(x), jnp.asarray(chi)
-        info['compile_s'] = sweep.compile(Vj, xj, chij)
+        info['compile_s'] = iteration.compile(Vj, xj, chij)
     sup_hist, sec_hist = [], []
     lam = None
     t_solve = time.perf_counter()
     for it in range(maxit):
         ts = time.perf_counter()
         if backend == "numpy":
-            V2, x2, chi2, lam, _ = sweep_numpy(V, x, chi, tab)
+            V2, x2, chi2, lam, _ = iteration_numpy(V, x, chi, tab)
             sup = float(np.max(np.abs(V2 - V)[occ]))
             V, x, chi = V2, x2, chi2
         else:
-            V2, x2, chi2, lam = sweep(Vj, xj, chij)
+            V2, x2, chi2, lam = iteration(Vj, xj, chij)
             sup = float(jnp.max(jnp.where(jnp.asarray(occ), jnp.abs(V2 - Vj), 0.0)))
             Vj, xj, chij = V2, x2, chi2
         sec_hist.append(time.perf_counter() - ts)
         sup_hist.append(sup)
         if verbose and (it % 10 == 0 or sup < tol):
-            print(f"Nbar={Nbar} sweep {it + 1}: sup |dV| = {sup:.3e} ({sec_hist[-1]:.2f} s)", flush=True)
+            print(f"Nbar={Nbar} iteration {it + 1}: sup |dV| = {sup:.3e} ({sec_hist[-1]:.2f} s)", flush=True)
         if sup < tol:
             break
     if backend == "jax":
         V, x, chi, lam = (np.asarray(a) for a in (Vj, xj, chij, lam))
-    info.update(sweeps=len(sup_hist), converged=bool(sup_hist[-1] < tol), sup_hist=sup_hist, sec_hist=sec_hist,
-                solve_s=time.perf_counter() - t_solve, s_per_sweep=float(np.median(sec_hist)))
+    info.update(iterations=len(sup_hist), converged=bool(sup_hist[-1] < tol), sup_hist=sup_hist, sec_hist=sec_hist,
+                solve_s=time.perf_counter() - t_solve, s_per_iteration=float(np.median(sec_hist)))
     return Solution(Nbar=Nbar, par=par, V=V, x=x, exit=np.asarray(chi, bool), entry=np.asarray(lam, bool), info=info)
 
 
@@ -560,5 +561,6 @@ def solve_caps(Nbar_max, par=None, tol=P.TOL, backend="numpy", verbose=False, **
         out.append(prev)
         if verbose:
             i = prev.info
-            print(f"cap {N}: {i['sweeps']} sweeps, {i['solve_s']:.2f} s, converged={i['converged']}", flush=True)
+            print(f"cap {N}: {i['iterations']} iterations, {i['solve_s']:.2f} s, converged={i['converged']}",
+                  flush=True)
     return out

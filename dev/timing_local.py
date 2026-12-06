@@ -1,9 +1,9 @@
-"""Local timing of the conventional method at M = 5: seconds per sweep and time to convergence.
+"""Local timing of the conventional method at M = 5: seconds per iteration and time to convergence.
 
 For each backend the cap loop runs Nbar = 1, 2, ..., Nbar_max at the default tolerance (sup-norm 1e-5), each cap
 from the previous solution, with every cache cleared first. The time to convergence at cap Nbar is the cumulative
 time of the loop through that cap: setup (profit table and successor index), JAX compilation (reported separately)
-and the sweeps. The generic JAX path (`bellman` with a table lookup) is timed per sweep only.
+and the iterations. The generic JAX path (`bellman` with a table lookup) is timed per iteration only.
 Writes dev/local/timing_local.json. The machine may be loaded by other work; the load averages are recorded.
 
 python dev/timing_local.py [--numpy-max 5] [--jax-max 6] [--generic-max 5]
@@ -40,8 +40,9 @@ def cap_loop(backend, Nmax, par):
         cum += setup + i['compile_s'] + i['solve_s']
         cum_nocompile += setup + i['solve_s']
         rows.append(dict(Nbar=N, states=sol.space.S, firm_states=sol.space.R, setup_s=setup,
-                         compile_s=i['compile_s'], sweeps=i['sweeps'], s_per_sweep_median=i['s_per_sweep'],
-                         s_per_sweep_min=float(np.min(i['sec_hist'])), solve_s=i['solve_s'],
+                         compile_s=i['compile_s'], iterations=i['iterations'],
+                         s_per_iteration_median=i['s_per_iteration'],
+                         s_per_iteration_min=float(np.min(i['sec_hist'])), solve_s=i['solve_s'],
                          time_to_convergence_s=cum, time_to_convergence_without_compile_s=cum_nocompile,
                          loadavg_1min=[load0, os.getloadavg()[0]]))
         print(backend, rows[-1], flush=True)
@@ -49,12 +50,12 @@ def cap_loop(backend, Nmax, par):
     return rows
 
 
-def generic_sweeps(N, par, n=3):
+def generic_iterations(N, par, n=3):
     import jax
     import jax.numpy as jnp
     sol = data.load_solution(N) if N >= 4 else C.solve_caps(N, par)[-1]
     tab = C.make_table(N, par, successors=False)
-    sw = C.JaxSweep(tab, method='generic', chunk=2048)
+    sw = C.JaxIteration(tab, method='generic', chunk=2048)
     a = [jnp.asarray(v) for v in (sol.V, sol.x, sol.exit)]
     tc = sw.compile(*a)
     sec = []
@@ -62,7 +63,7 @@ def generic_sweeps(N, par, n=3):
         t = time.perf_counter()
         jax.block_until_ready(sw(*a))
         sec.append(time.perf_counter() - t)
-    out = dict(Nbar=N, compile_s=tc, s_per_sweep=sec, loadavg_1min=os.getloadavg()[0])
+    out = dict(Nbar=N, compile_s=tc, s_per_iteration=sec, loadavg_1min=os.getloadavg()[0])
     print('generic', out, flush=True)
     return out
 
@@ -83,7 +84,7 @@ def main():
                loadavg_start=os.getloadavg(), tol=P.TOL)
     out['numpy'] = cap_loop('numpy', a.numpy_max, par)
     out['jax_fast'] = cap_loop('jax', a.jax_max, par)
-    out['jax_generic'] = [generic_sweeps(N, par) for N in range(3, a.generic_max + 1)]
+    out['jax_generic'] = [generic_iterations(N, par) for N in range(3, a.generic_max + 1)]
     out['loadavg_end'] = os.getloadavg()
     os.makedirs(os.path.join(HERE, 'local'), exist_ok=True)
     path = os.path.join(HERE, 'local', 'timing_local.json')

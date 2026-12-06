@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def mpe_continuation(exact, tab):
-    """W_fn of the continuation values of one sweep from the shipped MPE (float64 tables)."""
+    """W_fn of the continuation values of one iteration from the shipped MPE (float64 tables)."""
     sp = exact.space
-    *_, info = C.sweep_numpy(exact.V, exact.x, exact.exit, tab)
+    *_, info = C.iteration_numpy(exact.V, exact.x, exact.exit, tab)
     W0, dW = sp.empty_table(), sp.empty_table()
     W0[sp.row_state, sp.row_level] = info["W"][:, 0]
     dW[sp.row_state, sp.row_level] = info["W"][:, 1] - info["W"][:, 0]
@@ -134,7 +134,7 @@ def test_more_firms_than_levels(par):
 
 # ===================================================================================================== residual
 def test_residual_at_the_mpe(par, table4, exact4):
-    """At the continuation values of one sweep from the shipped Nbar = 4 MPE, `dl.residual` with exact
+    """At the continuation values of one iteration from the shipped Nbar = 4 MPE, `dl.residual` with exact
     expectations is at most 1e-9 relative to max |V| at every occupied level of every state vector; with 64 draws the
     targets are unbiased: over 32 keys the mean of the row-averaged W(0) and W(1) is within 3 standard errors of the
     exact one."""
@@ -197,7 +197,7 @@ def test_decay_schedule():
 
 # ===================================================================================================== simulation
 def test_simulate_the_mpe(par, table4, exact4):
-    """`training_states.simulate` with the shipped Nbar = 4 MPE (continuation values of one sweep, exact
+    """`training_states.simulate` with the shipped Nbar = 4 MPE (continuation values of one iteration, exact
     expectations): the shares of periods with 3 and 4 firms over 512 industries x 1,000 periods after 100 agree
     with data/moments.json (10 paths of 10,000 periods) within 4 combined standard errors."""
     W_fn = mpe_continuation(exact4, table4)

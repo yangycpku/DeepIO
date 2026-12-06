@@ -12,9 +12,11 @@
 # ---
 
 # %% [markdown]
-# **Running on Colab?** Choose a GPU runtime (Runtime > Change runtime type). While the repository is private, store a
-# read-only GitHub token as the Colab secret `GH_TOKEN` (key icon in the left bar) and give this notebook access to it.
-# Then run the setup cell below to clone the repository and install the `deepio` package.
+# This is notebook 04 of the tutorial notebooks for Xu and Yang (2026), "Markov Perfect Industry Dynamics with Deep
+# Learning". All notebooks are available at [github.com/yangycpku/DeepIO](https://github.com/yangycpku/DeepIO).
+#
+# **Running on Colab?** Choose a GPU runtime (Runtime > Change runtime type). Then run the setup cell below to clone the
+# repository and install the `deepio` package.
 
 # %% jupyter={"source_hidden": true} cellView="form"
 #@title Colab setup (run once; outside Colab this cell does nothing)

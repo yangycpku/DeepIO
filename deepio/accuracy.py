@@ -209,8 +209,9 @@ def criterion_A(sol_nn, sol_exact, mu_star, mu_hat=None, exact_margins=None, ver
         if out["nonmonotone_exit_visited"] > 0 or out["forced_exits_visited"] > 0:
             Vc = np.where(casc, par.phi, np.where(occ, vn, 0.0))
             out["H_V_star_cascade"] = H(np.where(occ, Vc, 0.0), Ve_, mu)
-    # the package's rules over all state vectors; the exit order needs one table sweep from V-hat, which is cheap at
-    # Nbar <= 5 (about 7 s at Nbar = 5 on the M1 Max) and needs the successor table at Nbar = 6 (about a minute)
+    # the package's rules over all state vectors; the exit order needs one iteration on the table from V-hat, which is
+    # cheap at Nbar <= 5 (about 7 s at Nbar = 5 on the M1 Max) and needs the successor table at Nbar = 6 (about a
+    # minute)
     out["package_rules"] = checks.package_rules(sol_nn, exit_order=sol_nn.Nbar <= 5)
     if verbose:
         print(f"criterion A: H(V-hat, V*; mu*) = {out['H_V_star']:.4f} percent, p99 {100 * out['V_p99']:.3f} percent, "

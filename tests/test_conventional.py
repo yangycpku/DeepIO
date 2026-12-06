@@ -42,18 +42,18 @@ def perturbed_table(sol, seed=0):
 
 
 @pytest.mark.parametrize("method", ["fast", "generic"])
-def test_jax_sweep_equals_numpy(table4, exact4, method):
-    """One JAX sweep (precomputed successors, or `bellman` with a table lookup) equals the NumPy sweep."""
+def test_jax_iteration_equals_numpy(table4, exact4, method):
+    """One JAX iteration (precomputed successors, or `bellman` with a table lookup) equals the NumPy iteration."""
     V, x, chi = perturbed_table(exact4)
-    ref = C.sweep_numpy(V, x, chi, table4)
+    ref = C.iteration_numpy(V, x, chi, table4)
     assert 0 < ref[3].sum() < len(ref[3])                                 # some post-exit states have entry
-    assert ((ref[2] != chi) & table4.space.occupied).sum() > 0            # the sweep changes exit decisions
-    out = C.JaxSweep(table4, method=method, chunk=2048)(*(jnp.asarray(a) for a in (V, x, chi)))
+    assert ((ref[2] != chi) & table4.space.occupied).sum() > 0            # the iteration changes exit decisions
+    out = C.JaxIteration(table4, method=method, chunk=2048)(*(jnp.asarray(a) for a in (V, x, chi)))
     out = [np.asarray(a) for a in out]
     scale = np.nanmax(np.abs(ref[0]))
-    checks.report(f"JAX ({method}) vs NumPy sweep, sup |dV| / max |V|", np.nanmax(np.abs(out[0] - ref[0])) / scale,
-                  checks.TOL_SAME_SWEEP)
-    assert np.nanmax(np.abs(out[1] - ref[1])) < checks.TOL_SAME_SWEEP * scale
+    checks.report(f"JAX ({method}) vs NumPy iteration, sup |dV| / max |V|", np.nanmax(np.abs(out[0] - ref[0])) / scale,
+                  checks.TOL_SAME_ITERATION)
+    assert np.nanmax(np.abs(out[1] - ref[1])) < checks.TOL_SAME_ITERATION * scale
     assert np.array_equal(out[2], ref[2]) and np.array_equal(out[3], ref[3])
 
 
@@ -91,39 +91,39 @@ def test_package_rules_leave_the_mpe_unchanged(Nbar):
 
 
 def test_package_rules_nbar6():
-    """The entry-state rule and x(l, s^x) = x(l, s) at the shipped Nbar = 6 MPE (the exit order needs a sweep there,
-    which takes minutes in NumPy, so it is checked at Nbar = 4 and 5 only)."""
+    """The entry-state rule and x(l, s^x) = x(l, s) at the shipped Nbar = 6 MPE (the exit order needs an iteration
+    there, which takes minutes in NumPy, so it is checked at Nbar = 4 and 5 only)."""
     r = checks.package_rules(data.load_solution(6), exit_order=False)
     assert r['entry_differ_with_room'] == 0
     assert r['exits_at_post'] == 0 and r['x_post_gap'] < 1e-12
 
 
-def test_one_sweep_from_research_nbar5():
-    """One sweep from the shipped Nbar = 5 table moves the values by about the research tolerance (1e-8)."""
+def test_one_iteration_from_research_nbar5():
+    """One iteration from the shipped Nbar = 5 table moves the values by about the research tolerance (1e-8)."""
     sol = data.load_solution(5)
-    r = checks.one_sweep(sol)
-    checks.report("one sweep from the research fixed point, Nbar = 5, sup |dV|", r['V_abs'], 2 * P.TOL_TIGHT)
+    r = checks.one_iteration(sol)
+    checks.report("one iteration from the research fixed point, Nbar = 5, sup |dV|", r['V_abs'], 2 * P.TOL_TIGHT)
     assert r['exit_diff'] == 0 and r['entry_diff'] == 0
 
 
-def test_one_generic_jax_sweep_from_research_nbar6(par):
-    """One sweep of the generic JAX path (the Bellman step with a table lookup, the path the deep learning method
+def test_one_generic_jax_iteration_from_research_nbar6(par):
+    """One iteration of the generic JAX path (the Bellman step with a table lookup, the path the deep learning method
     calls with NNs) from the shipped Nbar = 6 MPE moves the values by about the research tolerance (1e-8) and changes
     no decision. About 20 s on a laptop CPU; the profit table suffices, so no successor index is built."""
     sol = data.load_solution(6)
-    r = checks.one_sweep(sol, tab=C.make_table(6, par, successors=False), backend="generic")
-    checks.report("one generic JAX sweep from the research fixed point, Nbar = 6, sup |dV|", r['V_abs'],
+    r = checks.one_iteration(sol, tab=C.make_table(6, par, successors=False), backend="generic")
+    checks.report("one generic JAX iteration from the research fixed point, Nbar = 6, sup |dV|", r['V_abs'],
                   2 * P.TOL_TIGHT)
     assert r['exit_diff'] == 0 and r['entry_diff'] == 0
 
 
 def test_jax_cap_loop_equals_numpy(par):
-    """The cap loop in JAX makes the sweeps of the cap loop in NumPy: the same number of sweeps at every cap and the
-    same tables up to round-off (test_jax_fixed_point_nbar4 checks the JAX fixed point at Nbar = 4)."""
+    """The cap loop in JAX makes the iterations of the cap loop in NumPy: the same number of iterations at every cap
+    and the same tables up to round-off (test_jax_fixed_point_nbar4 checks the JAX fixed point at Nbar = 4)."""
     jax_caps, numpy_caps = C.solve_caps(3, par, backend="jax"), C.solve_caps(3, par, backend="numpy")
-    assert [s.info['sweeps'] for s in jax_caps] == [s.info['sweeps'] for s in numpy_caps]
+    assert [s.info['iterations'] for s in jax_caps] == [s.info['iterations'] for s in numpy_caps]
     r = checks.compare(jax_caps[-1], numpy_caps[-1])
-    checks.report("JAX vs NumPy cap loop, Nbar = 3, sup |dV| / max |V|", r['V_rel'], checks.TOL_SAME_SWEEP)
+    checks.report("JAX vs NumPy cap loop, Nbar = 3, sup |dV| / max |V|", r['V_rel'], checks.TOL_SAME_ITERATION)
     assert r['exit_diff'] == 0 and r['entry_diff'] == 0
 
 

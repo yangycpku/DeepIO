@@ -10,10 +10,10 @@ from deepio import accuracy as A, checks, conventional as C, dl, nn
 F64 = jnp.float64
 
 
-def sweep_W(sol, tab):
-    """One sweep from a table: (V', W-hat tables W0 and Delta W (S, K + 1) of the sweep's info["W"])."""
+def iteration_W(sol, tab):
+    """One iteration from a table: (V', W-hat tables W0 and Delta W (S, K + 1) of the iteration's info["W"])."""
     sp = sol.space
-    V1, x1, chi1, lam1, info = C.sweep_numpy(sol.V, sol.x, sol.exit, tab)
+    V1, x1, chi1, lam1, info = C.iteration_numpy(sol.V, sol.x, sol.exit, tab)
     W0, dW = sp.empty_table(), sp.empty_table()
     W0[sp.row_state, sp.row_level] = info["W"][:, 0]
     dW[sp.row_state, sp.row_level] = info["W"][:, 1] - info["W"][:, 0]
@@ -21,15 +21,15 @@ def sweep_W(sol, tab):
 
 
 def test_criteria_at_the_mpe(par, table4, exact4, mu4):
-    """At the shipped Nbar = 4 MPE, A = 0; B of the continuation values of one sweep equals that sweep's own
-    change r (the sweep after it; within 1e-12, about 9e-9 in all); C <= 2 r_max / (1 - beta) absolute (the research
+    """At the shipped Nbar = 4 MPE, A = 0; B of the continuation values of one iteration equals that iteration's own
+    change r (the iteration after it; within 1e-12, about 9e-9 in all); C <= 2 r_max / (1 - beta) absolute (the research
     value is 4e-12 to 2.3e-11 in the research code of the paper); and C > 0 when one rival level's investment
     is raised by 1e-3."""
     sp, occ = exact4.space, exact4.space.occupied
     rA = A.criterion_A(exact4, exact4, mu4)
     assert rA["H_V_star"] == 0 and rA["Ex_gap"] == 0 and rA["exit_mis_share"] == 0 and rA["entry_mis_share"] == 0
-    (V1, x1, chi1, lam1), W0, dW = sweep_W(exact4, table4)
-    V2 = C.sweep_numpy(V1, x1, chi1, table4)[0]
+    (V1, x1, chi1, lam1), W0, dW = iteration_W(exact4, table4)
+    V2 = C.iteration_numpy(V1, x1, chi1, table4)[0]
     r = np.abs(V2 - V1)
     H_r = A.H(np.where(occ, V2, 0.0), np.where(occ, V1, 0.0), mu4)
     rB = A.criterion_B_table(exact4, A.table_continuation(W0, dW, 4, par.K), mu4)
@@ -55,7 +55,7 @@ def test_sampled_criterion_B(par, table4, exact4, mu4):
     Nbar = 4, at continuation values perturbed by up to 1e-3 relative: the H differ by at most 3 times the reported
     noise plus 2 percent of the exact H."""
     sp = exact4.space
-    _, W0, dW = sweep_W(exact4, table4)
+    _, W0, dW = iteration_W(exact4, table4)
     rng = np.random.default_rng(0)
     W0p = W0 * (1 + 1e-3 * rng.uniform(-1, 1, W0.shape))
     dWp = dW * (1 + 1e-3 * rng.uniform(-1, 1, dW.shape))
@@ -73,11 +73,11 @@ def test_sampled_criterion_B(par, table4, exact4, mu4):
 
 
 def fit_to_exact(par, table4, exact4, width=128, steps=20000, seed=0):
-    """An NN fitted to the exact W(0), Delta W of the shipped Nbar = 4 MPE (one sweep from it) on every state vector,
-    with the staircase 1e-3 to 1e-5 in 8 chunks. Returns (params, scales, seconds, loss)."""
+    """An NN fitted to the exact W(0), Delta W of the shipped Nbar = 4 MPE (one iteration from it) on every state
+    vector, with the staircase 1e-3 to 1e-5 in 8 chunks. Returns (params, scales, seconds, loss)."""
     import time
     sp = exact4.space
-    _, W0, dW = sweep_W(exact4, table4)
+    _, W0, dW = iteration_W(exact4, table4)
     sc = dl.scales_from_table(4, par)
     cfg = dl.Config(Nbar=4, width=width, inner=8, lr_peak=1e-3, steps=steps, seed=seed)
     st = dl.init_state(cfg)

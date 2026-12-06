@@ -1,15 +1,15 @@
-"""Write data/timing_reference.json: the cost of one sweep of the conventional method at M = 5 against the cap Nbar,
+"""Write data/timing_reference.json: the cost of one iteration of the conventional method at M = 5 against the cap Nbar,
 measured on the authors' machine, a reference for the timings that notebook 01 measures.
 
 For each Nbar = 1, ..., Nbar_max the script records the number of industry states and state vectors, the seconds to build the
-profit table and the successor index, and the seconds per sweep of three implementations of the same sweep:
-  numpy        deepio.conventional.sweep_numpy (precomputed successor index)
-  jax_fast     deepio.conventional.JaxSweep(method="fast"), the same index on the JAX device
-  jax_generic  deepio.conventional.JaxSweep(method="generic"), the Bellman step with a table lookup as the value
+profit table and the successor index, and the seconds per iteration of three implementations of the same iteration:
+  numpy        deepio.conventional.iteration_numpy (precomputed successor index)
+  jax_fast     deepio.conventional.JaxIteration(method="fast"), the same index on the JAX device
+  jax_generic  deepio.conventional.JaxIteration(method="generic"), the Bellman step with a table lookup as the value
                function, which builds the successors on the fly (the path the NNs of notebook 02 reuse)
-Each sweep is applied to the shipped exact MPE at Nbar >= 4 and to the cap-loop solution below. Times per sweep are
-medians over repeats, after compilation (reported separately). The script then runs the cap loop of the JAX fast path
-from Nbar = 1 to Nbar_max with cleared caches and records the sweeps per cap and the time to convergence.
+Each iteration is applied to the shipped exact MPE at Nbar >= 4 and to the cap-loop solution below. Times per iteration
+are medians over repeats, after compilation (reported separately). The script then runs the cap loop of the JAX fast
+path from Nbar = 1 to Nbar_max with cleared caches and records the iterations per cap and the time to convergence.
 The machine may be loaded by other work; load averages are recorded.
 
 python dev/make_timing_reference.py [--nbar-max 6]
@@ -59,15 +59,15 @@ def measure(N, par, small_solutions):
     tab = C.Table(Nbar=N, par=par, profit=tab.profit, succ=succ)
     row = dict(Nbar=N, states=sp.S, firm_states=sp.R, combinations=2 ** (N - 1), profit_table_s=profit_s,
                successor_index_s=successor_s, loadavg_1min=os.getloadavg()[0])
-    sec = timed(lambda: C.sweep_numpy(sol.V, sol.x, sol.exit, tab), rep['numpy'])
-    row['numpy_s_per_sweep'] = float(np.median(sec))
+    sec = timed(lambda: C.iteration_numpy(sol.V, sol.x, sol.exit, tab), rep['numpy'])
+    row['numpy_s_per_iteration'] = float(np.median(sec))
     a = [jnp.asarray(v) for v in (sol.V, sol.x, sol.exit)]
     for method in ('fast', 'generic'):
-        sw = C.JaxSweep(tab, method=method)
+        sw = C.JaxIteration(tab, method=method)
         row[f'jax_{method}_compile_s'] = sw.compile(*a)
         jax.block_until_ready(sw(*a))
         sec = timed(lambda: jax.block_until_ready(sw(*a)), rep[f'jax_{method}'])
-        row[f'jax_{method}_s_per_sweep'] = float(np.median(sec))
+        row[f'jax_{method}_s_per_iteration'] = float(np.median(sec))
         del sw
     print({k: (round(v, 4) if isinstance(v, float) else v) for k, v in row.items()}, flush=True)
     return row
@@ -82,7 +82,7 @@ def cap_loop(Nmax, par):
         sol = C.solve(N, par, tol=P.TOL, start=prev, backend='jax')
         cum += time.perf_counter() - t
         i = sol.info
-        rows.append(dict(Nbar=N, sweeps=i['sweeps'], converged=i['converged'], setup_s=i['setup_s'],
+        rows.append(dict(Nbar=N, iterations=i['iterations'], converged=i['converged'], setup_s=i['setup_s'],
                          compile_s=i['compile_s'], solve_s=i['solve_s'], time_to_convergence_s=cum))
         print('cap loop', rows[-1], flush=True)
         prev = sol
@@ -92,7 +92,7 @@ def cap_loop(Nmax, par):
 def update_data_md(path):
     """Write or replace the row of the timing file in DATA.md (dev/make_data.py keeps rows it does not write)."""
     md = data.DATA_MD.read_text().splitlines()
-    row = (f'| `data/{path.name}` | seconds per sweep of the conventional method at M = 5 against Nbar (NumPy, JAX '
+    row = (f'| `data/{path.name}` | seconds per iteration of the conventional method at M = 5 against Nbar (NumPy, JAX '
            f'with the successor index, JAX generic), the cap loop of the JAX path, on the machine named in the file '
            f'| `dev/make_timing_reference.py` | measured times | {os.path.getsize(path) / 1e3:.0f} KB | '
            f'{sha256(path)} |')
@@ -117,7 +117,7 @@ def main():
                hardware=checks.hardware(), cpu=checks.cpu_name(), cores=os.cpu_count(),
                jax_devices=[str(d) for d in jax.devices()], date=time.strftime('%Y-%m-%d %H:%M'),
                loadavg_start=list(os.getloadavg()), tol=P.TOL, M=par.M)
-    out['sweeps'] = [measure(N, par, small) for N in range(1, a.nbar_max + 1)]
+    out['iterations'] = [measure(N, par, small) for N in range(1, a.nbar_max + 1)]
     out['cap_loop_jax_fast'] = cap_loop(a.nbar_max, par)
     out['loadavg_end'] = list(os.getloadavg())
     with open(OUT, 'w') as f:

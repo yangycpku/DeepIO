@@ -12,9 +12,11 @@
 # ---
 
 # %% [markdown]
-# **Running on Colab?** While the repository is private, store a read-only GitHub token as the Colab secret `GH_TOKEN`
-# (key icon in the left bar) and give this notebook access to it. Then run the setup cell below to clone the
-# repository and install the `deepio` package. A CPU runtime is enough.
+# This is notebook 01 of the tutorial notebooks for Xu and Yang (2026), "Markov Perfect Industry Dynamics with Deep
+# Learning". All notebooks are available at [github.com/yangycpku/DeepIO](https://github.com/yangycpku/DeepIO).
+#
+# **Running on Colab?** Run the setup cell below to clone the repository and install the `deepio` package. A CPU
+# runtime is enough.
 
 # %% jupyter={"source_hidden": true} cellView="form"
 #@title Colab setup (run once; outside Colab this cell does nothing)
@@ -148,7 +150,7 @@ def table_value_fn(V, Nbar):
 Nbar = 4
 sp = St.state_space(Nbar, K)
 exact4 = data.load_solution(Nbar)                        # the shipped exact MPE at Nbar = 4
-tab4 = C.make_table(Nbar, par)                           # profits, and the successor index of the NumPy sweep
+tab4 = C.make_table(Nbar, par)                           # profits, and the successor index of the NumPy iteration
 s_ex = np.zeros(K + 1, dtype=np.int64)
 s_ex[[5, 7]] = [2, 1]                                    # two firms on level 5 and one on level 7
 i = sp.index(s_ex)
@@ -166,19 +168,19 @@ print(f"the Bellman step: value of staying {float(v):.6f}, investment {float(x):
 print(f"the exact MPE:    V(5, s) = {exact4.V[i, 5]:.6f}, x(5, s) = {exact4.x[i, 5]:.6f}")
 
 # %% [markdown]
-# ## A sweep
+# ## An iteration
 #
-# A sweep sets entry, applies the step at every state vector and then sets exit, as in notebook 00, all from the values
-# and policies of the previous sweep. `jax.vmap(f)` turns the function `f` of one state vector into a function of a
-# batch of state vectors, so apart from the batch of one inside `bellman_one` we never write the batch dimension.
-# `jax.jit` compiles the whole sweep into one program for the device at hand: the first call traces and compiles, and
-# later calls run the program. JAX arrays cannot be changed in place: `a.at[i].set(v)` returns a copy of `a` with
-# `a[i] = v`. Entry and exit come from deepio: `C.entry_value` and `C.exit_cascade` are the batched JAX forms of
-# `entry_value` and `exit_decisions` in notebook 00, and `C.entry_value` takes the value function as an argument.
+# An iteration sets entry, applies the step at every state vector and then sets exit, as in notebook 00, all from the
+# values and policies of the previous iteration. `jax.vmap(f)` turns the function `f` of one state vector into a
+# function of a batch of state vectors, so apart from the batch of one inside `bellman_one` we never write the batch
+# dimension. `jax.jit` compiles the whole iteration into one program for the device at hand: the first call traces and
+# compiles, and later calls run the program. JAX arrays cannot be changed in place: `a.at[i].set(v)` returns a copy of
+# `a` with `a[i] = v`. Entry and exit come from deepio: `C.entry_value` and `C.exit_cascade` are the batched JAX forms
+# of `entry_value` and `exit_decisions` in notebook 00, and `C.entry_value` takes the value function as an argument.
 
 # %%
-def make_sweep(Nbar, profit):
-    """One sweep at cap Nbar, compiled: (V, x, chi) of the previous sweep -> (V, x, chi, lambda) of this one."""
+def make_iteration(Nbar, profit):
+    """One iteration at cap Nbar, compiled: (V, x, chi) of the previous iteration -> (V, x, chi, lambda) of this one."""
     sp = St.state_space(Nbar, K)
     rank_table, s_all, occupied = jnp.asarray(sp.T), jnp.asarray(sp.s, jnp.int32), jnp.asarray(sp.occupied)
     rows, own = jnp.asarray(sp.row_state), jnp.asarray(sp.row_level)         # every state vector (omega, s)
@@ -186,7 +188,7 @@ def make_sweep(Nbar, profit):
     profit = jnp.asarray(profit)
 
     @jax.jit
-    def sweep(V, x, chi):
+    def iteration(V, x, chi):
         value_fn = table_value_fn(V, Nbar)
         x = jnp.where(occupied, x, 0.0)            # 0, not NaN, on empty levels: NaN times a zero probability is NaN
         # 1. entry at every post-exit state with room, equations (Ve) and (lambda)
@@ -204,26 +206,26 @@ def make_sweep(Nbar, profit):
         V_new = jnp.where(chi_new, par.phi, v_stay).at[:, 0].set(par.phi)
         x_new = jnp.full(V.shape, jnp.nan).at[rows, own].set(x_new)
         return V_new, jnp.where(chi_new, 0.0, x_new), chi_new, lam
-    return sweep
+    return iteration
 
 # %% [markdown]
 # ## The check
 #
-# Notebook 00 checked its sweep against the NumPy sweep of deepio. From the shipped exact MPE at $\bar N = 4$, our JAX
-# sweep must give the result of the NumPy sweep to round-off, with every exit and entry decision equal. The cell also
-# times the first call, which compiles, and the second.
+# Notebook 00 checked its iteration against the NumPy iteration of deepio. From the shipped exact MPE at $\bar N = 4$,
+# our JAX iteration must give the result of the NumPy iteration to round-off, with every exit and entry decision equal.
+# The cell also times the first call, which compiles, and the second.
 
 # %%
-sweep4 = make_sweep(Nbar, tab4.profit)
+iteration4 = make_iteration(Nbar, tab4.profit)
 tables = [jnp.asarray(a) for a in (exact4.V, exact4.x, exact4.exit)]
 for call in ("first call (trace, compile, run)", "second call (run)"):
     t = time.perf_counter()
-    ours = jax.block_until_ready(sweep4(*tables))       # JAX runs asynchronously: wait for the result to time it
+    ours = jax.block_until_ready(iteration4(*tables))       # JAX runs asynchronously: wait for the result to time it
     print(f"{call}: {time.perf_counter() - t:.2f} s")
 ours = [np.asarray(a) for a in ours]
-ref = C.sweep_numpy(exact4.V, exact4.x, exact4.exit, tab4)
+ref = C.iteration_numpy(exact4.V, exact4.x, exact4.exit, tab4)
 gap = max(np.nanmax(np.abs(ours[0] - ref[0])), np.nanmax(np.abs(ours[1] - ref[1]))) / np.nanmax(np.abs(ref[0]))
-checks.report("JAX vs NumPy sweep at Nbar = 4, sup of |dV| and |dx| / max |V|", gap, checks.TOL_SAME_SWEEP)
+checks.report("JAX vs NumPy iteration at Nbar = 4, sup of |dV| and |dx| / max |V|", gap, checks.TOL_SAME_ITERATION)
 assert np.array_equal(ours[2], ref[2]) and np.array_equal(ours[3], ref[3]), "exit or entry decisions differ"
 print(f"every exit and entry decision agrees ({int(ref[2].sum()):,} exits, {int(ref[3].sum()):,} entries)")
 
@@ -231,12 +233,12 @@ print(f"every exit and entry decision agrees ({int(ref[2].sum()):,} exits, {int(
 # ## The cap loop and its cost
 #
 # The cap loop of notebook 00 solves $\bar N = 1, 2, \dots$ in turn, each cap from the solution with one firm fewer. We
-# run it in JAX with deepio's `C.solve_caps(..., backend="jax")`. Its sweep does what ours does, with one shortcut
+# run it in JAX with deepio's `C.solve_caps(..., backend="jax")`. Its iteration does what ours does, with one shortcut
 # that only a table allows: it lists the successor states of every state vector and their rows once per cap, so that
-# each sweep only recomputes their probabilities. (`tests/test_conventional.py` checks that the shortcut does not change
-# the sweep.) For each cap we record the setup (the profit table, the successor index and the starting values), the
-# compilation of the sweep and the sweeps. Each cap starts from the previous one, so the time to convergence at $\bar N$
-# adds up the caps from 1 to $\bar N$.
+# each iteration only recomputes their probabilities. (`tests/test_conventional.py` checks that the shortcut does not
+# change the iteration.) For each cap we record the setup (the profit table, the successor index and the starting
+# values), the compilation and the iterations. Each cap starts from the previous one, so the time to convergence at
+# $\bar N$ adds up the caps from 1 to $\bar N$.
 
 # %%
 C.successor_table.cache_clear()                          # build every successor index anew, so that it is timed
@@ -244,15 +246,15 @@ caps = C.solve_caps(4 if QUICK else 5, par, backend="jax")
 seconds = np.cumsum([c.info["setup_s"] + c.info["compile_s"] + c.info["solve_s"] for c in caps])
 for c, t in zip(caps, seconds):
     i = c.info
-    print(f"Nbar = {c.Nbar}: {c.space.S:6,} states, {i['sweeps']:3d} sweeps; setup {i['setup_s']:5.2f} s, compile "
-          f"{i['compile_s']:.2f} s, sweeps {i['solve_s']:5.2f} s; time to convergence {t:5.1f} s")
+    print(f"Nbar = {c.Nbar}: {c.space.S:6,} states, {i['iterations']:3d} iterations; setup {i['setup_s']:5.2f} s, "
+          f"compile {i['compile_s']:.2f} s, iterations {i['solve_s']:5.2f} s; time to convergence {t:5.1f} s")
 
 # %% [markdown]
 # The step from $\bar N$ to $\bar N + 1$ multiplies the number of industry states by $(\bar N + 1 + K)/(\bar N + 1)$,
 # about 5 near $\bar N = 4$, and doubles the number of terms of (W) at each state vector. Up to $\bar N = 3$ the caps
-# cost little, mostly the compilation and the fixed cost of each call. From $\bar N = 4$ on, the setup and the sweeps
-# take over, and the time to convergence grows with the size of the table. At $\bar N = 10$ the table would have 20
-# million rows, and at $\bar N = 20$ about $7 \times 10^{10}$.
+# cost little, mostly the compilation and the fixed cost of each call. From $\bar N = 4$ on, the setup and the
+# iterations take over, and the time to convergence grows with the size of the table. At $\bar N = 10$ the table would
+# have 20 million rows, and at $\bar N = 20$ about $7 \times 10^{10}$.
 
 # %%
 def plot_cost(caps, seconds):

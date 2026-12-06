@@ -14,8 +14,8 @@ from deepio.states import state_space
 F64 = jnp.float64
 
 
-def W_tables_of_sweep(sp, W):
-    """W0 and Delta W tables (S, K + 1) from the rows of a sweep's info["W"] (R, 2)."""
+def W_tables_of_iteration(sp, W):
+    """W0 and Delta W tables (S, K + 1) from the rows of an iteration's info["W"] (R, 2)."""
     W0, dW = sp.empty_table(), sp.empty_table()
     W0[sp.row_state, sp.row_level] = W[:, 0]
     dW[sp.row_state, sp.row_level] = W[:, 1] - W[:, 0]
@@ -29,21 +29,21 @@ def small(cfg, **kw):
 
 
 @pytest.mark.parametrize("start", ["package", "mpe"])
-def test_targets_equal_a_sweep(par, table4, exact4, start):
-    """`dl.targets` with `conventional.table_value_fn(V)` and the decisions of a table equals `sweep_numpy`'s
-    info["W"] at every state vector, exiting ones included (relative 1e-12, float64). V, x, chi: three sweeps from
+def test_targets_equal_an_iteration(par, table4, exact4, start):
+    """`dl.targets` with `conventional.table_value_fn(V)` and the decisions of a table equals `iteration_numpy`'s
+    info["W"] at every state vector, exiting ones included (relative 1e-12, float64). V, x, chi: three iterations from
     the package's start at Nbar = 4 (not a fixed point; no firm exits there yet), and, so that exiting rows are
     exercised, the shipped MPE's x and chi with its V raised by 1 percent; lambda from the same V and x."""
     sp = table4.space
     if start == "package":
         V, x, chi = C.initial_values(4, par)
         for _ in range(3):
-            V, x, chi, _, _ = C.sweep_numpy(V, x, chi, table4)
+            V, x, chi, _, _ = C.iteration_numpy(V, x, chi, table4)
     else:
         V, x, chi = np.where(sp.occupied, exact4.V * 1.01, exact4.V), exact4.x, exact4.exit
         V[:, 0] = par.phi
         assert chi.sum() > 0
-    W_ref = C.sweep_numpy(V, x, chi, table4)[4]["W"]
+    W_ref = C.iteration_numpy(V, x, chi, table4)[4]["W"]
     lam, _ = C.entry_numpy(V, x, table4)
     dec = A.decisions_from_table(C.Solution(4, par, V, x, chi, lam), sp.s)
     W0, W1 = jax.jit(lambda: dl.targets(C.table_value_fn(V, 4, par.K), dec, jnp.asarray(sp.s, jnp.int32),
@@ -51,20 +51,21 @@ def test_targets_equal_a_sweep(par, table4, exact4, start):
                                         dl.profit_from_table(4, par, F64), par, 4))()
     gap = max(np.max(np.abs(np.asarray(W0) - W_ref[:, 0]) / np.abs(W_ref[:, 0])),
               np.max(np.abs(np.asarray(W1) - W_ref[:, 1]) / np.abs(W_ref[:, 1])))
-    checks.report(f"targets vs sweep_numpy W ({start}), relative", gap, 1e-12)
+    checks.report(f"targets vs iteration_numpy W ({start}), relative", gap, 1e-12)
 
 
-def test_decisions_equal_a_sweep(par, table4, exact4):
-    """`decisions` with `table_continuation` of sweep_numpy's info["W"] at the shipped Nbar = 4 MPE equals that
-    sweep's V', x', chi' (relative 1e-12) and the entry decisions of the next sweep, read at the post-exit states."""
+def test_decisions_equal_an_iteration(par, table4, exact4):
+    """`decisions` with `table_continuation` of iteration_numpy's info["W"] at the shipped Nbar = 4 MPE equals that
+    iteration's V', x', chi' (relative 1e-12) and the entry decisions of the next iteration, read at the post-exit
+    states."""
     sp = exact4.space
-    V2, x2, chi2, _, info = C.sweep_numpy(exact4.V, exact4.x, exact4.exit, table4)
-    W0, dW = W_tables_of_sweep(sp, info["W"])
+    V2, x2, chi2, _, info = C.iteration_numpy(exact4.V, exact4.x, exact4.exit, table4)
+    W0, dW = W_tables_of_iteration(sp, info["W"])
     W_fn = A.table_continuation(W0, dW, 4, par.K)
     d = jax.jit(lambda: dl.decisions(W_fn, jnp.asarray(sp.s, jnp.int32), dl.profit_from_table(4, par, F64),
                                      par, 4))()
     occ = sp.occupied
-    checks.report("V-hat vs sweep V', relative", np.max(np.abs(np.asarray(d.V) - V2)[occ] / np.abs(V2[occ])),
+    checks.report("V-hat vs iteration V', relative", np.max(np.abs(np.asarray(d.V) - V2)[occ] / np.abs(V2[occ])),
                   1e-12)
     assert np.max(np.abs(np.asarray(d.x) - np.nan_to_num(x2))[occ]) < 1e-12 * np.nanmax(x2)
     assert np.array_equal(np.asarray(d.exit) & occ, chi2)

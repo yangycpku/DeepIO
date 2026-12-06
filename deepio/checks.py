@@ -2,8 +2,8 @@
 simulated moments against a reference. Every check prints the value and the tolerance; the first check of a session
 and every failed check also print the hardware (`show_hardware` prints it up front).
 
-Two kinds of checks. Deterministic checks (a fixed point, one sweep, two implementations of one sweep) must pass on
-every machine and raise when they fail. Statistical checks (simulated moments, the accuracy of an NN solution) print
+Two kinds of checks. Deterministic checks (a fixed point, one iteration, two implementations of one iteration) must pass
+on every machine and raise when they fail. Statistical checks (simulated moments, the accuracy of an NN solution) print
 PASS or FAIL and raise only when the environment variable DEEPIO_STRICT=1 is set (as in the tests). In QUICK mode
 (DEEPIO_QUICK=1, the CI size of the notebooks) a statistical check prints its value with "(QUICK: not checked)" and
 never raises, whatever DEEPIO_STRICT says: a QUICK run is too short to meet the thresholds.
@@ -17,11 +17,11 @@ import numpy as np
 from . import params as P
 
 # Tolerances of the deterministic checks.
-# Two solutions of one MPE, each stopped when no value changes by more than TOL_TIGHT = 1e-8 in a sweep: value
+# Two solutions of one MPE, each stopped when no value changes by more than TOL_TIGHT = 1e-8 in an iteration: value
 # function iteration with modulus beta puts each within beta / (1 - beta) * TOL_TIGHT of the fixed point, so the two
 # differ by at most 2 beta / (1 - beta) * TOL_TIGHT = 2.5e-7 in value units (sup norm, absolute).
 TOL_SAME_FIXED_POINT = 2.0 * P.BETA / (1.0 - P.BETA) * P.TOL_TIGHT
-TOL_SAME_SWEEP = 1e-12        # two implementations of one sweep on the same table: round-off only (relative to max |V|)
+TOL_SAME_ITERATION = 1e-12    # two implementations of one iteration on one table: round-off only (relative to max |V|)
 TOL_Z = 3.0                   # statistical checks: largest z-score of a simulated moment against its reference
 
 _hardware_shown = False
@@ -112,17 +112,17 @@ def compare(sol, ref):
                 value_scale=scale)
 
 
-def one_sweep(sol, tab=None, backend="numpy"):
-    """Apply one sweep of the conventional method to a solution: the sup-norm change of the values (absolute and
+def one_iteration(sol, tab=None, backend="numpy"):
+    """Apply one iteration of the conventional method to a solution: the sup-norm change of the values (absolute and
     relative to max |V|), of the investments, and the number of exit and entry decisions that change. At an exact
     fixed point all of them are zero; a table solved to tolerance tol moves by less than tol."""
-    from .conventional import JaxSweep, Solution, make_table, sweep_numpy
+    from .conventional import JaxIteration, Solution, make_table, iteration_numpy
     tab = tab or make_table(sol.Nbar, sol.par)
     if backend == "numpy":
-        V, x, chi, lam, _ = sweep_numpy(sol.V, sol.x, sol.exit, tab)
+        V, x, chi, lam, _ = iteration_numpy(sol.V, sol.x, sol.exit, tab)
     else:
         import jax.numpy as jnp
-        out = JaxSweep(tab, method=backend)(jnp.asarray(sol.V), jnp.asarray(sol.x), jnp.asarray(sol.exit))
+        out = JaxIteration(tab, method=backend)(jnp.asarray(sol.V), jnp.asarray(sol.x), jnp.asarray(sol.exit))
         V, x, chi, lam = (np.asarray(a) for a in out)
     return compare(Solution(sol.Nbar, sol.par, V, x, chi, lam), sol)
 
@@ -132,7 +132,7 @@ def package_rules(sol, tab=None, exit_order=True):
 
     Exit order. The package makes a firm exit if staying is worth at most phi on its level or on a higher level of its
     state. `forced_exits` counts the firms that exit although staying is worth more than phi, and `exit_margin` is
-    the smallest |value of staying - phi| over all state vectors (one NumPy sweep from the solution gives the values
+    the smallest |value of staying - phi| over all state vectors (one NumPy iteration from the solution gives the values
     of staying; skipped if exit_order=False).
     Entry state. At a state vector (omega, s) whose own policy is to exit, the package reads the entry decision at the
     post-exit state s^x of the policies, which leaves the firm out, while equation (W) reads it at
@@ -158,9 +158,9 @@ def package_rules(sol, tab=None, exit_order=True):
     out.update(exits_at_post=int((sol.exit[j] & stay).any(1).sum()),
                x_post_gap=float(np.max(np.where(stay, np.abs(np.nan_to_num(sol.x[j]) - np.nan_to_num(sol.x)), 0.0))))
     if exit_order:
-        from .conventional import make_table, stay_value, sweep_numpy
+        from .conventional import make_table, stay_value, iteration_numpy
         tab = tab or make_table(Nbar, par)
-        _, _, chi, _, info = sweep_numpy(sol.V, sol.x, sol.exit, tab)
+        _, _, chi, _, info = iteration_numpy(sol.V, sol.x, sol.exit, tab)
         v, _ = stay_value(tab.profit[sp.row_state, sp.row_level], info["W"][:, 1], info["W"][:, 0], par)
         v_stay = sp.empty_table()
         v_stay[sp.row_state, sp.row_level] = v

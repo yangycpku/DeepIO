@@ -12,9 +12,11 @@
 # ---
 
 # %% [markdown]
-# **Running on Colab?** Run the setup cell below to clone the repository and install the `deepio` package. While the
-# repository is private, store a read-only GitHub token as the Colab secret `GH_TOKEN` (key icon in the left bar) and
-# give this notebook access to it. A CPU runtime is enough.
+# This is notebook 00 of the tutorial notebooks for Xu and Yang (2026), "Markov Perfect Industry Dynamics with Deep
+# Learning". All notebooks are available at [github.com/yangycpku/DeepIO](https://github.com/yangycpku/DeepIO).
+#
+# **Running on Colab?** Run the setup cell below to clone the repository and install the `deepio` package. A CPU runtime
+# is enough.
 
 # %% jupyter={"source_hidden": true} cellView="form"
 #@title Colab setup (run once; outside Colab this cell does nothing)
@@ -126,9 +128,8 @@ if "google.colab" in sys.modules:
 # In (Ve) the incumbents invest $x(l, s^x)$, and $s'^{e}$ includes the entrant. A symmetric MPE is a pair
 # $(V, \alpha)$ that satisfies (bellman) to (chi) at every state vector and (Ve) and (lambda) at every post-exit state.
 #
-# Quality levels follow the numbering of the Pakes-Gowrisankaran-McGuire (1993) Matlab package (the PGM package below),
-# one above that of Pakes and McGuire (1994): the entry level is $\omega^e = 5$, and $g(\omega) = 3\omega - 7$ up to
-# level 6 and $12 + \ln(2 - e^{19 - 3\omega})$ above.
+# Quality levels follow the Pakes-Gowrisankaran-McGuire (1993) Matlab package (the PGM package below): the entry level
+# is $\omega^e = 5$, and $g(\omega) = 3\omega - 7$ up to level 6 and $12 + \ln(2 - e^{19 - 3\omega})$ above.
 
 # %%
 import os
@@ -202,10 +203,10 @@ def profits(s, Nbar, par):
 profit_ours = np.array([profits(s, Nbar, par) for s in sp.s.astype(np.int64)])    # every state at Nbar = 4
 
 # %% [markdown]
-# ## One sweep of the conventional method
+# ## One iteration of the conventional method
 #
-# A sweep computes at every state vector the best reply to the policies and values of the previous sweep, in three
-# steps:
+# An iteration computes at every state vector the best reply to the policies and values of the previous iteration, in
+# three steps:
 #
 # 1. **Entry.** $V^e$ by (Ve) and $\lambda$ by (lambda) at every post-exit state with room.
 # 2. **Investment.** $W(0 \mid \omega, s)$ and $W(1 \mid \omega, s)$ by (W), $x$ by (x), and the value of staying, the
@@ -215,8 +216,8 @@ profit_ours = np.array([profits(s, Nbar, par) for s in sp.s.astype(np.int64)])  
 # We follow two rules of the PGM package, which do not change the MPE at $M = 5$. A firm exits if staying is worth at
 # most $\phi$ on its level or on any higher level (`exit_decisions`). Entry is read at the post-exit state of the
 # policies, which leaves the firm out if its policy is to exit (`continuation_values`). The PGM package updates the
-# firms of a state from the top level down, and our sweep updates them all at once. The check of the fixed point shows
-# that both orders reach the shipped MPE.
+# firms of a state from the top level down, and our iteration updates them all at once. The check of the fixed point
+# shows that both orders reach the shipped MPE.
 
 # %%
 def rho_of(x, par):
@@ -304,8 +305,9 @@ def exit_decisions(v_stay, occupied, phi):
     return occupied & exit_at_or_above
 
 
-def sweep(V, x, chi, profit, sp, par):
-    """One sweep of the conventional method: (V, x, chi) of the previous sweep -> (V, x, chi, lambda) of this one."""
+def iteration(V, x, chi, profit, sp, par):
+    """One iteration of the conventional method: (V, x, chi) of the previous iteration ->
+    (V, x, chi, lambda) of this one."""
     # 1. entry at every post-exit state with room for an entrant, equations (Ve) and (lambda)
     lam = np.array([sp.n[j] < sp.Nbar and entry_value(j, V, x, sp, par) >= par.phi_e for j in range(sp.S)])
     # 2. investment and the value of staying at every state vector, equations (W), (x) and (bellman)
@@ -322,9 +324,9 @@ def sweep(V, x, chi, profit, sp, par):
     return V_new, np.where(chi_new, 0.0, x_new), chi_new, lam
 
 # %% [markdown]
-# We check our price game and sweep against those of `deepio`, our package (its profits and `C.sweep_numpy`), on a table
-# far from the fixed point, where the sweep changes exit and entry decisions: the shipped exact MPE at $\bar N = 4$ with
-# random factors on every investment and every $V - \phi$.
+# We check our price game and iteration against those of `deepio`, our package (its profits and `C.iteration_numpy`), on
+# a table far from the fixed point, where the iteration changes exit and entry decisions: the shipped exact MPE at
+# $\bar N = 4$ with random factors on every investment and every $V - \phi$.
 
 # %%
 exact4 = data.load_solution(4)
@@ -334,20 +336,20 @@ V0 = par.phi + (exact4.V - par.phi) * rng.uniform(-1.0, 1.5, exact4.V.shape)    
 V0[:, 0] = par.phi
 x0 = exact4.x * rng.uniform(0.5, 1.5, exact4.x.shape)
 chi0 = exit_decisions(V0, sp.occupied, par.phi)
-V1, x1, chi1, lam1 = sweep(V0, x0, chi0, profit_ours, sp, par)          # our price game and sweep
-pkg = C.sweep_numpy(V0, x0, chi0, tab4)                                 # deepio's
+V1, x1, chi1, lam1 = iteration(V0, x0, chi0, profit_ours, sp, par)          # our price game and iteration
+pkg = C.iteration_numpy(V0, x0, chi0, tab4)                                 # deepio's
 gap = max(np.nanmax(np.abs(V1 - pkg[0])), np.nanmax(np.abs(x1 - pkg[1]))) / np.nanmax(np.abs(pkg[0]))
-checks.report("our price game and sweep vs deepio, sup of |dV| and |dx| / max |V|", gap, checks.TOL_SAME_SWEEP)
+checks.report("our price game and iteration vs deepio, sup of |dV| and |dx| / max |V|", gap, checks.TOL_SAME_ITERATION)
 assert np.array_equal(chi1, pkg[2]) and np.array_equal(lam1, pkg[3]), "exit or entry decisions differ"
-print(f"the sweep changes {int(((chi1 != chi0) & sp.occupied).sum()):,} exit decisions and sets "
-      f"{int(lam1.sum()):,} entries; both sweeps agree on every decision")
+print(f"the iteration changes {int(((chi1 != chi0) & sp.occupied).sum()):,} exit decisions and sets "
+      f"{int(lam1.sum()):,} entries; ours and deepio's agree on every decision")
 
 # %% [markdown]
 # ## The cap loop
 #
 # Pakes and McGuire solve $\bar N = 1, 2, \dots$ in turn, each cap from the solution with one firm fewer
-# (`C.initial_values`). At each cap we sweep until no value changes by more than $10^{-5}$. Our loop uses the
-# vectorized sweep of deepio, which computes the same sweep as ours (the check above) about 60 times faster.
+# (`C.initial_values`). At each cap we iterate until no value changes by more than $10^{-5}$. Our loop uses the
+# vectorized iteration of deepio, which computes the same iteration as ours (the check above) about 60 times faster.
 
 # %%
 def cap_loop(Nbar_max, par, tol=P.TOL):
@@ -359,14 +361,14 @@ def cap_loop(Nbar_max, par, tol=P.TOL):
         tab = C.make_table(N, par)                       # profits and the successor index of this cap
         V, x, chi = C.initial_values(N, par, prev)       # start from the solution with one firm fewer
         for count in range(1, P.MAXIT + 1):
-            V_new, x, chi, lam = C.sweep_numpy(V, x, chi, tab)[:4]
+            V_new, x, chi, lam = C.iteration_numpy(V, x, chi, tab)[:4]
             change = np.nanmax(np.abs(V_new - V))        # sup-norm change of the values
             V = V_new
             if change < tol:
                 break
-        prev = C.Solution(N, par, V, x, chi, lam, info=dict(sweeps=count))
+        prev = C.Solution(N, par, V, x, chi, lam, info=dict(iterations=count))
         solutions.append(prev)
-        print(f"Nbar = {N}: {tab.space.S:6,} states, {count:3d} sweeps, {time.perf_counter() - t0:4.1f} s")
+        print(f"Nbar = {N}: {tab.space.S:6,} states, {count:3d} iterations, {time.perf_counter() - t0:4.1f} s")
     return solutions
 
 
@@ -375,10 +377,10 @@ sol4 = cap_loop(Nbar, par)[-1]
 # %% [markdown]
 # ## The cap of Pakes and McGuire (1994), $\bar N = 6$
 #
-# At $\bar N = 4$ the cap binds: about a third of the simulated periods below start at the cap, with 4 firms.
-# Pakes and McGuire (1994) use $\bar N = 6$, where fewer than 1 percent do. With 20 times as many states, solving
-# $\bar N = 5$ and 6 with the NumPy sweep would take about a quarter of an hour on an M1 Max, so we load the exact MPE
-# shipped in `data/`.
+# At $\bar N = 4$ the cap binds: about a third of the simulated periods below start at the cap, with 4 firms. Pakes and
+# McGuire (1994) use $\bar N = 6$, where fewer than 1 percent do. With 20 times as many states, solving $\bar N = 5$ and
+# 6 with the NumPy iteration would take about a quarter of an hour on an M1 Max, so we load the exact MPE shipped in
+# `data/`.
 #
 # In the figure a firm's value rises with its level and flattens at the top, where the utility of quality levels off.
 # Investment peaks at levels 6 and 7, near the kink of $g$, where a success raises profits the most. Rivals on level 7
@@ -420,7 +422,7 @@ sol4_tight = C.solve(Nbar, par, tol=P.TOL_TIGHT, start=(sol4.V, sol4.x, sol4.exi
 gap = checks.compare(sol4_tight, exact4)
 checks.report("Nbar = 4 fixed point vs the shipped MPE, sup |V - V_ref|", gap["V_abs"], checks.TOL_SAME_FIXED_POINT)
 assert gap["exit_diff"] == 0 and gap["entry_diff"] == 0, "exit or entry decisions differ from the shipped MPE"
-print(f"{sol4_tight.info['sweeps']} more sweeps; no exit or entry decision differs")
+print(f"{sol4_tight.info['iterations']} more iterations; no exit or entry decision differs")
 
 # %% [markdown]
 # **The industry.** We simulate 10 paths of 10,000 periods, each from one firm on the entry level. At $\bar N = 6$
@@ -444,5 +446,5 @@ if not QUICK:                                            # QUICK mode: shorter p
 # %% [markdown]
 # ## What's next
 #
-# Notebook 01 runs the same sweep in JAX and checks it against this notebook at $\bar N = 4$. It then measures how the
-# time to convergence grows with $\bar N$, the curse of dimensionality that the deep learning method addresses.
+# Notebook 01 runs the same iteration in JAX and checks it against this notebook at $\bar N = 4$. It then measures how
+# the time to convergence grows with $\bar N$, the curse of dimensionality that the deep learning method addresses.

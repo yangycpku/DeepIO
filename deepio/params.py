@@ -44,7 +44,7 @@ CAP_BIND_PCT = 1.0  # a cap does not bind when fewer than this percent of period
 # ------------------------------------------------------------------ numerical settings of the conventional method
 TOL = 1e-5          # stopping rule: sup-norm change of the values (PGM93's code hard-codes 0.1). XY App. B.2.
 TOL_TIGHT = 1e-8    # tighter tolerance of the reference solutions used for the checks.
-MAXIT = 5000        # largest number of sweeps per cap.
+MAXIT = 5000        # largest number of iterations per cap.
 R_FLOOR = 1e-13     # PGM93's code clamps r = 1 / (beta a DeltaW) to [R_FLOOR, 1] in its investment rule (eql_ma.m).
 PRICE_TOL = 1e-14   # the price fixed point stops when no markup changes by more than this.
 PRICE_MAXIT = 500
