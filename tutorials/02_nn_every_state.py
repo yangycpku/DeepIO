@@ -70,7 +70,7 @@ if "google.colab" in sys.modules:
 
 
 # %% [markdown]
-# # 02. NNs replace the table
+# # 02. Deep learning method I: NNs replace the table
 #
 # The deep learning method of the paper is value function iteration, like the conventional method of notebooks 00 and
 # 01. Its Algorithm 2 reads:

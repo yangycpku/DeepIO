@@ -70,7 +70,7 @@ if "google.colab" in sys.modules:
 
 
 # %% [markdown]
-# # 04. No table of profits: large markets
+# # 04. Deep learning method III: large markets
 #
 # A larger market supports more firms. At $M = 20$ the industry has about 10 firms on average and up to 13. The
 # conventional method would need the cap $\bar N = 13$, a table of $3.5 \times 10^8$ industry states, and 16 to 17 days

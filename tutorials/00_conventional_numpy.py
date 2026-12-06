@@ -69,7 +69,7 @@ if "google.colab" in sys.modules:
     sys.path.insert(0, REPO)                           # import deepio from the clone in this running kernel
 
 # %% [markdown]
-# # 00. The quality ladder model and the conventional method, in NumPy
+# # 00. The conventional method in NumPy
 #
 # This notebook computes a Markov perfect equilibrium (MPE) of the Pakes and McGuire (1994) quality ladder model with
 # the conventional method, value function iteration on a table over every state vector. We start simple, and every

@@ -70,7 +70,7 @@ if "google.colab" in sys.modules:
 
 
 # %% [markdown]
-# # 03. Simulated training states and sampled expectations
+# # 03. Deep learning method II: simulation for states and expectations
 #
 # Notebook 02 replaced the table update with a regression but still trained at every state and summed every expectation
 # exactly. This notebook changes the two remaining lines of Algorithm 2. The training states (line 2) come from

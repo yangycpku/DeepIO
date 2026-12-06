@@ -69,7 +69,7 @@ if "google.colab" in sys.modules:
     sys.path.insert(0, REPO)                           # import deepio from the clone in this running kernel
 
 # %% [markdown]
-# # 01. The conventional method in JAX, and its cost
+# # 01. The conventional method in JAX
 #
 # This notebook runs the conventional method of notebook 00 in JAX, a library with the functions of NumPy that
 # compiles array code for the CPU or a GPU. In JAX we write the Bellman step for one state vector and apply it to

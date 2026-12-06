@@ -8,10 +8,6 @@ This is the tutorial repository, not the paper's replication package.
 
 <img src="assets/runtime_pm.png" width="700" alt="Time to convergence against the market size M for the conventional and the deep learning methods">
 
-The time to convergence of the conventional method grows with the number of firms the market supports, and that of the deep learning method does not.
-On 48 CPU threads the conventional method would take 16 to 17 days at market size $M = 20$.
-The deep learning method takes 6.0 to 10.6 minutes on one GPU at every market size the paper timed, from $M = 5$ to 100.
-
 ## The notebooks
 
 Read them in order from notebook 00. Each adds one step and checks its result.
