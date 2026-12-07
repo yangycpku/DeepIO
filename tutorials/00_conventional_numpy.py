@@ -407,7 +407,8 @@ for k, style in enumerate(("-", "--", "-.", ":")):
     axes[0].semilogy(levels[out], value[out], "x", color=line.get_color(), ms=9, mew=2)
     axes[1].plot(levels, sol6.x[i, levels], style, lw=2.2, color=line.get_color(), label=label)
 for ax, name in zip(axes, (r"value $V(\omega, s)$ (log scale; $\times$: exit)", r"investment $x(\omega, s)$")):
-    ax.set(xlabel=r"own quality level $\omega$", ylabel=name, xticks=levels[::2], title=r"exact MPE, $\bar N = 6$")
+    ax.set(xlabel=r"own quality level $\omega$", ylabel=name, xticks=levels[::2],
+           title=rf"exact MPE, $M = {par.M:g}$, $\bar N = {sol6.Nbar}$")
     ax.legend()
 plt.tight_layout()
 plt.show()

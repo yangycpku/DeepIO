@@ -266,7 +266,7 @@ def plot_cost(caps, seconds):
         ax.annotate(f"{c.space.S:,} states", (c.Nbar, t), xytext=(-8, 8), textcoords="offset points", ha="right")
     ax.set(xlabel=r"cap $\bar N$ (maximum number of firms)", ylabel="seconds (log scale)",
            xticks=[c.Nbar for c in caps], xlim=(0.2, caps[-1].Nbar + 0.3),
-           title=f"Time to convergence of the cap loop\n{checks.device()}")
+           title=f"Time to convergence of the cap loop, $M = {par.M:g}$\n{checks.device()}")
     plt.tight_layout()
     plt.show()
 

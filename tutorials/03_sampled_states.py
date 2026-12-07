@@ -117,12 +117,14 @@ if "google.colab" in sys.modules:
 
 # %%
 import os
+from functools import partial
 
 import jax
+import jax.numpy as jnp
 import matplotlib.pyplot as plt
 import numpy as np
 
-from deepio import accuracy as A, checks, data, dl, nn
+from deepio import accuracy as A, checks, conventional as C, data, dl, expectations as E, nn
 from deepio.training_states import advance, explore
 
 QUICK = os.environ.get("DEEPIO_QUICK") == "1"                    # set by the tests: a tiny run on a CPU
@@ -141,11 +143,10 @@ print(f"Nbar = {Nbar}; per iteration {cs.n_new:,} new states ({n_sim:,} visited,
       f"successors), {cs.fitted:,} fitted; {cfg.draws} stratified draws per expectation")
 
 # %% [markdown]
-# The new code is the function that draws the training states. `sim_step(s, key)` moves a batch of states one period
-# under the NN policies of the iteration, and `rng` is the run's NumPy random generator. The package wraps the
-# function with the bookkeeping: the industries' start from one firm on the entry level, their burn-in of 20 periods,
-# the buffer and the fitted subset (`training_states.with_buffer`). The sampled expectations need no new code:
-# `cfg.draws = 64` makes the package pass `expectations.Sampled(64)` to `C.bellman` in place of the exact successors.
+# The first piece of new code is the function that draws the training states. `sim_step(s, key)` moves a batch of
+# states one period under the NN policies of the iteration, and `rng` is the run's NumPy random generator. The package
+# wraps the function with the bookkeeping: the industries' start from one firm on the entry level, their burn-in of 20
+# periods, the buffer and the fitted subset (`training_states.with_buffer`).
 
 # %%
 def new_states(chains, sim_step, key, rng):
@@ -157,6 +158,65 @@ def new_states(chains, sim_step, key, rng):
     rand = explore(rng, n_rand, Nbar, par.K)                              # random states
     succ = np.asarray(sim_step(rand[:n_succ], k_succ), np.int32)          # their successors, one period on
     return chains, np.concatenate([sim, rand, succ])
+
+# %% [markdown]
+# The second piece of new code is the sampled expectation, the equation above at one state vector. In `bellman_one` of
+# notebook 01 the sum runs over every combination of the rivals' success counts. Here it runs over $R$ draws. The
+# package's version, `expectations.sampled`, works on a batch of state vectors and returns the successor states and
+# their weights. With `cfg.draws = 64`, `dl.solve` passes it to `C.bellman` in place of `C.successors`. The cell takes
+# the state of notebook 01, two firms on level 5 and one on level 7, for a firm on level 5, with the exact MPE at
+# $\bar N = 6$ as the value function and the policies. From the same random numbers, our function and the package's
+# give $W(0)$ and $W(1)$ that agree to round-off. The cell also compares our values with the exact sums.
+
+# %%
+def sampled_W(key, value_fn, own, s, x_lev, exit_lev, entry_prob, R):
+    """W(0) and W(1) at ONE state vector (own, s) from R stratified draws of the rivals' success counts, with the
+    entry outcome e and the shock zeta summed exactly: the equation above."""
+    K = par.K
+    stay = jnp.where(exit_lev, 0, s - (jnp.arange(K + 1) == own))             # rivals that stay, n_l
+    rho = jnp.where(stay > 0, par.a * x_lev / (1.0 + par.a * x_lev), 0.0)      # their success probability rho_l
+    k_tau, k_v, _ = jax.random.split(key, 3)
+    tau = jnp.argsort(jax.random.uniform(k_tau, (K + 1, R), jnp.float32), axis=-1)   # a random permutation per level
+    u = (tau + jax.random.uniform(k_v, (K + 1, R), x_lev.dtype)) / R           # stratified uniforms (tau + v) / R
+    up = E.binom_icdf(u.T, stay, rho, Nbar - 1)                                 # successes u_{l,r}, (R, K + 1)
+    moved = jnp.zeros((R, K + 2), jnp.int32).at[:, :K + 1].add(stay - up).at[:, 1:].add(up)   # after the outcomes
+    lam = jnp.where(stay.sum() + 1 < Nbar, entry_prob, 0.0)                     # no entrant at the cap
+    W = []
+    for nu in (0, 1):                                                           # the firm's own outcome
+        total = 0.0
+        for e, p_e in ((0, 1.0 - lam), (1, lam)):                               # an entrant on omega^e or not
+            for zeta, p_z in ((0, 1.0 - par.delta), (1, par.delta)):            # the common shock
+                full = moved.at[:, own + nu].add(1).at[:, par.omega_e].add(e * (lam > 0))
+                nxt = full[:, 1:] if zeta else full[:, :K + 1].at[:, K].add(full[:, K + 1])   # zeta: one level down
+                nxt = nxt.at[:, 0].set(0)                                       # firms on level 0 leave
+                o = jnp.clip(own + nu - zeta, 0, K)                             # the firm's next level
+                V = jnp.where(o > 0, value_fn(jnp.full(R, jnp.maximum(o, 1)), nxt), par.phi)   # V(0, .) = phi
+                total = total + p_e * p_z * V.mean()
+        W.append(total)
+    return jnp.stack(W)
+
+
+exact = data.load_solution(Nbar)                                 # the exact MPE at Nbar = 6
+sp = exact.space
+s_ex = np.zeros(par.K + 1, dtype=np.int64)
+s_ex[[5, 7]] = [2, 1]                                            # two firms on level 5 and one on level 7
+i = sp.index(s_ex)
+own, s = jnp.asarray(5), jnp.asarray(s_ex, jnp.int32)           # a firm on level 5
+x_lev, exit_lev = jnp.asarray(np.nan_to_num(exact.x[i])), jnp.asarray(exact.exit[i])     # the policies at s
+entry_prob = jnp.asarray(float(exact.entry[sp.index(np.where(exact.exit[i], 0, s_ex))]))   # at the post-exit state
+value_fn = C.table_value_fn(exact.V, Nbar, par.K)
+key = jax.random.PRNGKey(cfg.seed)
+ours = sampled_W(key, value_fn, own, s, x_lev, exit_lev, entry_prob, cfg.draws)
+batch = (value_fn, own[None], s[None], x_lev[None], exit_lev[None], entry_prob[None], 0.0, par, Nbar)   # profit 0
+package = C.bellman(*batch, successors=partial(E.sampled, key, draws=cfg.draws))   # what dl.solve calls
+package = jnp.stack([package["W0"][0], package["W1"][0]])
+every = C.bellman(*batch)                                                           # every combination
+every = jnp.stack([every["W0"][0], every["W1"][0]])
+checks.report("our sampled W vs the package's, largest relative gap", float(jnp.max(jnp.abs(ours / package - 1))),
+              1e-12)
+print(f"{'exact sums:':<25}W(0) = {every[0]:.4f}, W(1) = {every[1]:.4f}")
+print(f"{f'{cfg.draws} stratified draws:':<25}W(0) = {ours[0]:.4f}, W(1) = {ours[1]:.4f}, gaps "
+      f"{100 * abs(ours[0] / every[0] - 1):.2f} and {100 * abs(ours[1] / every[1] - 1):.2f} percent")
 
 # %% [markdown]
 # ## The run
@@ -184,7 +244,6 @@ print(f"time to convergence {t['run_s']:.0f} s (training {t['train_s']:.0f} s, p
 # shares differ a little from those of notebook 00, which come from other random numbers.
 
 # %%
-exact = data.load_solution(Nbar)
 mu = A.firm_periods(exact)                                       # mu*: firm-periods of 10 paths of 10,000 periods
 sol = A.tables(nn.continuation(res.params, dl.scales_from_table(Nbar, par)), Nbar, par)    # the NN on the table
 gap = A.criterion_A(sol, exact, mu, exact_margins=A.stay_values(exact))

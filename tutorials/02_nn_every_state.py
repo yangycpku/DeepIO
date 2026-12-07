@@ -348,7 +348,9 @@ for k, style in enumerate(("-", "--", "-.", ":")):
     rel[rel == 0] = np.nan                                       # both values equal phi (exit): nothing to plot
     axes[2].semilogy(levels, rel, style + "o", lw=1.8, ms=5, color=line.get_color(), label=label)
 names = (r"value (log scale)", r"investment", r"$|\hat V - V^*| / V^*$, percent (log scale)")
-titles = ("lines: exact MPE; circles: NN", "lines: exact MPE; circles: NN", "gap of the NN values")
+market = rf"$M = {par.M:g}$, $\bar N = {Nbar}$"
+titles = (f"{market}\nlines: exact MPE; circles: NN", f"{market}\nlines: exact MPE; circles: NN",
+          f"{market}\ngap of the NN values")
 for ax, name, title in zip(axes, names, titles):
     ax.set(xlabel=r"own quality level $\omega$", ylabel=name, xticks=levels[::2], title=title)
 lo, hi = axes[2].get_ylim()

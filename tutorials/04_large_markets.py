@@ -147,8 +147,48 @@ def profit_jax(own, s, Nbar, par, dtype=jnp.float32, zeta=40, newton=6):
 # Three scales of the NNs change. The counts in the inputs are divided by $\max\{1, \bar N/6\}$, so that they stay
 # of order one in large industries. The loss weights of (fit) use $c_0 = 4M$, because values grow with the market. The
 # bound on the values, the largest profit in the table over $1 - \beta$ in notebooks 02 and 03, is now the profit of a
-# firm alone on the top level over $1 - \beta$. The settings of the run follow the paper's design without a table,
-# which differs from the design of notebooks 02 and 03 in four ways:
+# firm alone on the top level over $1 - \beta$, with the $\bar N - 1$ missing firms on level 0.
+#
+# The random training states change as well. In notebook 03 half of them were drawn uniformly from the table. Here
+# half of them perturb the current industries: a copy of an industry has one to three firms moved, one or two firms
+# added or removed, or every firm shifted (`training_states.perturb`). The other half are drawn as in notebook 03,
+# with a random number of firms spread over the levels or clustered around one level.
+#
+# The cell below writes out both changes. The runs pass `states_without_table` to `dl.build` in place of the package's
+# `training_states.game_states`, and they check that `scales_without_table` gives the scales the package uses.
+
+# %%
+def scales_without_table(Nbar, par):
+    """The scales of the NNs without a table: the value bound from a firm alone on level K, c0 = 4 M, and the counts
+    in the inputs divided by max{1, Nbar / 6}."""
+    alone = jnp.zeros(par.K + 1, jnp.int32).at[par.K].set(1)                  # one firm, on the top level
+    pi_top = float(profit_jax(par.K, alone, Nbar, par, jnp.float64))          # its profit, from the price game
+    return nn.Scales(phi=float(par.phi), Vmax=pi_top / (1.0 - par.beta), M=float(par.M), c0=4.0 * float(par.M),
+                     nscale=max(1.0, Nbar / 6.0))
+
+
+def states_without_table(cfg):
+    """Line 2 of Algorithm 2 without a table: `new_states` of notebook 03, with half the random states perturbing
+    the current industries and the other half drawn as in notebook 03 without the uniform draws from the table."""
+    cs, Nbar, K = cfg.states, cfg.Nbar, cfg.par.K
+    n_sim = int(round(cs.frac_sim * cs.n_new))                                # states from the simulated industries
+    n_rand = int(round(cs.frac_random * cs.n_new))                            # random states
+    n_succ = cs.n_new - n_sim - n_rand                                        # successors of random states
+    n_near = int(round(0.5 * n_rand))                                         # random states near the industries
+
+    def new_states(chains, sim_step, key, rng):
+        k_adv, k_succ = jax.random.split(key)
+        chains, seen = TS.advance(chains, sim_step, k_adv, cs.adv)            # the industries move on
+        sim = seen[rng.integers(0, len(seen), n_sim)]                         # states they visit
+        rand = np.concatenate([TS.perturb(rng, chains, n_near, Nbar, K),      # near the industries
+                               TS.explore(rng, n_rand - n_near, Nbar, K, frac_uniform=0.0)])   # spread or clustered
+        succ = np.asarray(sim_step(rand[:n_succ], k_succ), np.int32)          # their successors, one period on
+        return chains, np.concatenate([sim, rand, succ])
+    return new_states
+
+# %% [markdown]
+# The settings of the run follow the paper's design without a table, which differs from the design of notebooks 02 and
+# 03 in four ways:
 # - each fit takes 3,000 Adam steps at one learning rate, $3 \times 10^{-3}$ for the first 60 iterations and then
 #   0.93 times the previous rate in each iteration, down to $10^{-5}$;
 # - the training residual is the mean Bellman residual over 512 states of the simulated industries, relative to the
@@ -216,9 +256,12 @@ for M, paper in MARKETS.items():
         cfg = dl.quick(cfg)                                      # width 32, 64 Adam steps, 3 iterations
     game_profit = lambda own, s: profit_jax(own, s, cfg.Nbar, cfg.par)                  # noqa: E731  float32
     profit64 = lambda own, s: profit_jax(own, s, cfg.Nbar, cfg.par, jnp.float64)  # noqa: E731  for the Bellman residual
-    run = dl.build(cfg, profit_fn=game_profit)
+    run = dl.build(cfg, profit_fn=game_profit, new_states=states_without_table(cfg))
+    sc = scales_without_table(cfg.Nbar, cfg.par)
     print(f"M = {M}, Nbar = {cfg.Nbar}: {math.comb(cfg.Nbar + cfg.par.K, cfg.par.K):.2e} industry states, "
-          f"inputs divided by {run.scales.nscale:.2f}, c0 = {run.scales.c0:g}")
+          f"inputs divided by {sc.nscale:.2f}, c0 = {sc.c0:g}, value bound {sc.Vmax:.0f}")
+    checks.report("our scales vs the package's, largest relative gap",
+                  max(abs(getattr(sc, f) / getattr(run.scales, f) - 1) for f in ("Vmax", "c0", "nscale")), 1e-12)
     res = dl.solve(cfg, run=run, verbose=10)
     live[M] = res.timing["run_s"]
     g = res.timing["guards"]
