@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="DeepIO: tutorial code for Xu and Yang, Markov Perfect Industry Dynamics with Deep Learning. The deep learning method on the Pakes and McGuire (1994) quality ladder model, starting from the conventional method.">
+<meta name="description" content="DeepIO: tutorial code for Xu and Yang, Markov Perfect Industry Dynamics with Deep Learning. The tutorial teaches the deep learning method step by step using the Pakes and McGuire (1994) quality ladder model.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DeepIO: Markov Perfect Industry Dynamics with Deep Learning">
-<meta property="og:description" content="Tutorial code for Xu and Yang (2026): the deep learning method on the Pakes and McGuire (1994) quality ladder model, starting from the conventional method.">
+<meta property="og:description" content="Tutorial code for Xu and Yang (2026). It teaches the deep learning method step by step using the Pakes and McGuire (1994) quality ladder model.">
 <meta property="og:url" content="https://yangycpku.github.io/DeepIO/">
 <meta property="og:image" content="https://yangycpku.github.io/DeepIO/assets/runtime_pm.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -30,7 +30,7 @@
       <a class="button" href="https://github.com/yangycpku/DeepIO">Code on GitHub</a>
     </p>
     <div class="prose intro">
-      <p>DeepIO is the tutorial code of the paper. It teaches the paper's deep learning method on the Pakes and McGuire (1994) quality ladder model, starting from the conventional method. It is written for readers who know Ericson-Pakes models but have not trained neural networks (NNs) or used JAX.</p>
+      <p>The <a href="https://github.com/yangycpku/DeepIO">DeepIO repository</a> is the tutorial code of the paper. It teaches the paper's deep learning method step by step using the Pakes and McGuire (1994) quality ladder model. It is written for readers who know Ericson-Pakes models but have not trained neural networks or used JAX.</p>
     </div>
     <nav class="toc" aria-label="Sections">
       <ul>
@@ -60,7 +60,7 @@
     <ol class="steps">
       <li class="step">
         <h3><span class="step-no">1</span> NNs replace the table</h3>
-        <p>We use NNs, a class of function approximators, to represent two value functions. Investment, exit and entry follow from them as in the conventional method.</p>
+        <p>We use neural networks (NNs), a class of function approximators, to represent two value functions. Investment, exit and entry follow from them as in the conventional method.</p>
       </li>
       <li class="step">
         <h3><span class="step-no">2</span> Training states and expectations are sampled</h3>
@@ -94,7 +94,7 @@
         </svg>
         <svg viewBox="0 0 340 284" role="img" aria-labelledby="dg-dl-title dg-dl-desc">
           <title id="dg-dl-title">Deep learning method</title>
-          <desc id="dg-dl-desc">A faint copy of the table, with the states of two simulated industry paths and four random states marked on it. An arrow labeled least-squares fit leads to a box with two value NNs, whose input is the state vector and whose outputs are values. A dashed arrow labeled policies give the next states leads back to the table. Each iteration draws 8,192 new training states, and each expectation is an exact sum or an average over 64 stratified draws.</desc>
+          <desc id="dg-dl-desc">A faint copy of the table, with the states of two simulated industry paths and four random states marked on it. An arrow labeled least-squares fit leads to a box with value function NNs, whose input is the state vector and whose outputs are values. A dashed arrow labeled policies give the next states leads back to the table. Each iteration draws 8,192 new training states, and each expectation is an exact sum or an average over 64 stratified draws.</desc>
           <defs>
             <marker id="dg-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M 0 0 L 10 5 L 0 10 z" class="dg-arrowhead"/>
@@ -123,9 +123,10 @@
           <line class="dg-arrow dg-return" x1="204" y1="156" x2="168" y2="156" marker-end="url(#dg-arrowhead)"/>
           <text x="186" y="186" class="dg-small" text-anchor="middle">policies give the next states</text>
           <rect class="dg-box" x="208" y="58" width="124" height="111" rx="8"/>
-          <text x="270" y="96" class="dg-text dg-strong" text-anchor="middle">two value NNs</text>
-          <text x="270" y="118" class="dg-small" text-anchor="middle">in: state vector</text>
-          <text x="270" y="138" class="dg-small" text-anchor="middle">out: values</text>
+          <text x="270" y="88" class="dg-text dg-strong" text-anchor="middle">Value function</text>
+          <text x="270" y="104" class="dg-text dg-strong" text-anchor="middle">NNs</text>
+          <text x="270" y="128" class="dg-small" text-anchor="middle">in: state vector</text>
+          <text x="270" y="148" class="dg-small" text-anchor="middle">out: values</text>
           <circle class="dg-dot-legend" cx="20" cy="204" r="3.5"/>
           <text x="29" y="208" class="dg-small dg-muted">simulated industries</text>
           <circle class="dg-rand-legend" cx="170" cy="204" r="3.5"/>
@@ -135,7 +136,7 @@
           <text x="16" y="272" class="dg-text dg-muted">Expectations: exact sums or 64 stratified draws</text>
         </svg>
       </div>
-      <figcaption class="prose">The conventional method updates a value at every industry state. The deep learning method fits two value NNs at sampled states, and the policies that follow from them give the next training states.</figcaption>
+      <figcaption class="prose">The conventional method updates a value at every industry state. The deep learning method fits value function NNs at sampled states, and the policies that follow from them give the next training states.</figcaption>
     </figure>
   </div>
 </section>
@@ -182,7 +183,7 @@
         <p class="card-no">02</p>
         <h3>Deep learning method I: NNs replace the table</h3>
         <dl>
-          <dt>What changes</dt><dd>Two value NNs, fitted at every state at <i>M</i>&nbsp;=&nbsp;5, <i class="nbar">N&#772;</i>&nbsp;=&nbsp;4 with exact expectations</dd>
+          <dt>What changes</dt><dd>Two value function NNs, fitted at every state at <i>M</i>&nbsp;=&nbsp;5, <i class="nbar">N&#772;</i>&nbsp;=&nbsp;4 with exact expectations</dd>
           <dt>Check</dt><dd>Value gap to the exact MPE at <i>M</i>&nbsp;=&nbsp;5, <i class="nbar">N&#772;</i>&nbsp;=&nbsp;4</dd>
           <dt>Runs on</dt><dd>GPU, about 3 minutes on a Colab G4</dd>
         </dl>
@@ -219,7 +220,7 @@
     <h2>Paper and citation</h2>
     <h3>Abstract</h3>
     <blockquote class="abstract">
-      <p>Dynamic oligopoly models are the foundation for studying how market structure evolves in concentrated industries. Computing their Markov Perfect Equilibria becomes quickly infeasible as the number of firms grows, so applied work omits large markets or replaces the equilibrium with approximations that drastically reduce firms&#8217; information sets. We propose a deep learning method that represents firms&#8217; value and policy functions by neural networks instead of enumerating every industry state. The method is accurate and computes equilibria of industries with a large number of firms in minutes. It also finds multiple equilibria: in the games whose equilibrium sets we can compute, it reaches every equilibrium that damped iteration can stabilize. Unlike moment-based Markov equilibrium and other approximations for large industries, the method keeps the Markov perfect equilibrium concept. A firm gains under 0.2 percent of its value by deviating from our solutions, against up to 6.5 percent under moment-based Markov equilibrium in the models of Ifrach and Weintraub (2017). Applied to carbon pricing in the US cement industry, our method solves the Markov Perfect Equilibrium in markets which earlier work had to leave out. Including them raises the welfare losses of a $30 carbon price by 37 to 52 percent.</p>
+      <p>Dynamic oligopoly models are the foundation for studying how market structure evolves in concentrated industries. Computing their Markov Perfect Equilibria becomes quickly infeasible as the number of firms grows, so applied work omits large markets or replaces the equilibrium with approximations that drastically reduce firms&#8217; information sets. We propose a deep learning method that represents firms&#8217; value and policy functions by neural networks instead of enumerating every industry state. The method is accurate and computes equilibria of industries with a large number of firms in minutes. It also finds multiple equilibria: in the games whose equilibrium sets we can compute, it reaches every equilibrium that damped iteration can stabilize. Unlike moment-based Markov equilibrium and other approximations for large industries, the method keeps the Markov perfect equilibrium concept. A firm gains under 0.2 percent of its value by deviating from our solutions, against up to 6.5 percent under moment-based Markov equilibrium in the models of Ifrach and Weintraub (2017). Applied to carbon pricing in the US cement industry, our method solves the Markov Perfect Equilibrium in markets which earlier work had to leave out. Including them raises the welfare losses of a $30 carbon price by 37 to 52 percent. We further introduce a deep learning based maximum likelihood estimator for dynamic oligopoly models.</p>
     </blockquote>
     <p class="links">
       <span class="button is-placeholder">Paper (coming soon)</span>
