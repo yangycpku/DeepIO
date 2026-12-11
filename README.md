@@ -5,6 +5,7 @@ The paper computes Markov perfect equilibria (MPE) of dynamic oligopoly models w
 The notebooks start from the conventional method on the Pakes and McGuire (1994) quality ladder model and build up the deep learning method one step at a time, in JAX.
 They are written for readers who know Ericson-Pakes models but have not trained neural networks (NNs) or used JAX.
 This is the tutorial repository, not the paper's replication package.
+The project page is at [yangycpku.github.io/DeepIO](https://yangycpku.github.io/DeepIO/).
 
 <img src="assets/runtime_pm.png" width="700" alt="Time to convergence against the market size M for the conventional and the deep learning methods">
 

@@ -23,6 +23,7 @@ dependencies = [
 dev = ["pytest", "jupytext", "nbclient", "nbformat", "ipykernel"]
 
 [project.urls]
+Homepage = "https://yangycpku.github.io/DeepIO/"
 Repository = "https://github.com/yangycpku/DeepIO"
 
 [tool.setuptools]

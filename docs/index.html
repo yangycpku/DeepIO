@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="DeepIO: tutorial code for Xu and Yang, Markov Perfect Industry Dynamics with Deep Learning. The deep learning method on the Pakes and McGuire (1994) quality ladder model, starting from the conventional method.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DeepIO: Markov Perfect Industry Dynamics with Deep Learning">
+<meta property="og:description" content="Tutorial code for Xu and Yang (2026): the deep learning method on the Pakes and McGuire (1994) quality ladder model, starting from the conventional method.">
+<meta property="og:url" content="https://yangycpku.github.io/DeepIO/">
+<meta property="og:image" content="https://yangycpku.github.io/DeepIO/assets/runtime_pm.png">
+<meta name="twitter:card" content="summary_large_image">
+<title>DeepIO: Markov Perfect Industry Dynamics with Deep Learning</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="title-block">
+  <div class="wrap">
+    <p class="kicker">DeepIO &middot; tutorial code</p>
+    <h1><span class="phrase">Markov Perfect Industry Dynamics</span> <span class="phrase">with Deep Learning</span></h1>
+    <ul class="authors">
+      <li><a class="name" href="https://www.danielyixu.com/">Daniel Yi Xu</a> <span class="affil">Duke University</span></li>
+      <li><a class="name" href="https://sites.google.com/site/yangyucheng1993">Yucheng Yang</a> <span class="affil">University of Zurich</span></li>
+    </ul>
+    <p class="meta">Working paper, 2026</p>
+    <p class="links">
+      <span class="button is-placeholder">Paper (coming soon)</span>
+      <a class="button" href="https://github.com/yangycpku/DeepIO">Code on GitHub</a>
+    </p>
+    <div class="prose intro">
+      <p>DeepIO is the tutorial code of the paper. It teaches the paper's deep learning method on the Pakes and McGuire (1994) quality ladder model, starting from the conventional method. It is written for readers who know Ericson-Pakes models but have not trained neural networks (NNs) or used JAX.</p>
+    </div>
+    <nav class="toc" aria-label="Sections">
+      <ul>
+        <li><a href="#model">The model</a></li>
+        <li><a href="#method">The method</a></li>
+        <li><a href="#time">Time to convergence</a></li>
+        <li><a href="#notebooks">The notebooks</a></li>
+        <li><a href="#cite">Paper and citation</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main>
+<section id="model">
+  <div class="wrap prose">
+    <h2>The model</h2>
+    <p>In the quality ladder model of Pakes and McGuire (1994), firms invest to raise the quality level of their product, compete in prices, and enter and exit. The market has <i>M</i> consumers, and a larger market supports more firms.</p>
+    <p>A firm's state vector is its own quality level and the industry state, the number of firms on each level. The conventional method caps the number of firms at <i class="nbar">N&#772;</i> and computes the Markov perfect equilibrium (MPE) on a table over every industry state. The table grows with the market: 177,100 states at <i>M</i>&nbsp;=&nbsp;5 (<i class="nbar">N&#772;</i>&nbsp;=&nbsp;6), 2.0&nbsp;&times;&nbsp;10<sup>7</sup> at <i>M</i>&nbsp;=&nbsp;15 (<i class="nbar">N&#772;</i>&nbsp;=&nbsp;10) and 3.5&nbsp;&times;&nbsp;10<sup>8</sup> at <i>M</i>&nbsp;=&nbsp;20 (<i class="nbar">N&#772;</i>&nbsp;=&nbsp;13).</p>
+  </div>
+</section>
+<section id="method">
+  <div class="wrap">
+    <div class="prose">
+      <h2>The method</h2>
+      <p>The deep learning method is value function iteration with three changes to the conventional method.</p>
+    </div>
+    <ol class="steps">
+      <li class="step">
+        <h3><span class="step-no">1</span> NNs replace the table</h3>
+        <p>We use NNs, a class of function approximators, to represent two value functions. Investment, exit and entry follow from them as in the conventional method.</p>
+      </li>
+      <li class="step">
+        <h3><span class="step-no">2</span> Training states and expectations are sampled</h3>
+        <p>Each iteration trains on states from simulated industries plus random states. Expectations over the rivals' investment outcomes use stratified draws when the outcomes are many.</p>
+      </li>
+      <li class="step">
+        <h3><span class="step-no">3</span> A regression replaces the table update</h3>
+        <p>The Bellman update at the training states gives the targets, and the Adam optimizer fits the NNs to them by least squares.</p>
+      </li>
+    </ol>
+    <figure class="diagram">
+      <div class="diagram-panels">
+        <svg viewBox="0 0 340 284" role="img" aria-labelledby="dg-conv-title dg-conv-desc">
+          <title id="dg-conv-title">Conventional method</title>
+          <desc id="dg-conv-desc">A table with one cell for every industry state: 177,100 states at M = 5 and 3.5 times 10 to the 8th at M = 20. Every cell is updated in every iteration, and each expectation is an exact sum over the rivals' joint investment outcomes.</desc>
+          <text x="16" y="26" class="dg-head dg-conv-ink">Conventional method</text>
+          <g class="dg-cell">
+            <rect x="16" y="42" width="22" height="16" rx="2"/><rect x="41" y="42" width="22" height="16" rx="2"/><rect x="66" y="42" width="22" height="16" rx="2"/><rect x="91" y="42" width="22" height="16" rx="2"/><rect x="116" y="42" width="22" height="16" rx="2"/><rect x="141" y="42" width="22" height="16" rx="2"/><rect x="166" y="42" width="22" height="16" rx="2"/><rect x="191" y="42" width="22" height="16" rx="2"/><rect x="216" y="42" width="22" height="16" rx="2"/><rect x="241" y="42" width="22" height="16" rx="2"/><rect x="266" y="42" width="22" height="16" rx="2"/><rect x="291" y="42" width="22" height="16" rx="2"/>
+            <rect x="16" y="61" width="22" height="16" rx="2"/><rect x="41" y="61" width="22" height="16" rx="2"/><rect x="66" y="61" width="22" height="16" rx="2"/><rect x="91" y="61" width="22" height="16" rx="2"/><rect x="116" y="61" width="22" height="16" rx="2"/><rect x="141" y="61" width="22" height="16" rx="2"/><rect x="166" y="61" width="22" height="16" rx="2"/><rect x="191" y="61" width="22" height="16" rx="2"/><rect x="216" y="61" width="22" height="16" rx="2"/><rect x="241" y="61" width="22" height="16" rx="2"/><rect x="266" y="61" width="22" height="16" rx="2"/><rect x="291" y="61" width="22" height="16" rx="2"/>
+            <rect x="16" y="80" width="22" height="16" rx="2"/><rect x="41" y="80" width="22" height="16" rx="2"/><rect x="66" y="80" width="22" height="16" rx="2"/><rect x="91" y="80" width="22" height="16" rx="2"/><rect x="116" y="80" width="22" height="16" rx="2"/><rect x="141" y="80" width="22" height="16" rx="2"/><rect x="166" y="80" width="22" height="16" rx="2"/><rect x="191" y="80" width="22" height="16" rx="2"/><rect x="216" y="80" width="22" height="16" rx="2"/><rect x="241" y="80" width="22" height="16" rx="2"/><rect x="266" y="80" width="22" height="16" rx="2"/><rect x="291" y="80" width="22" height="16" rx="2"/>
+            <rect x="16" y="99" width="22" height="16" rx="2"/><rect x="41" y="99" width="22" height="16" rx="2"/><rect x="66" y="99" width="22" height="16" rx="2"/><rect x="91" y="99" width="22" height="16" rx="2"/><rect x="116" y="99" width="22" height="16" rx="2"/><rect x="141" y="99" width="22" height="16" rx="2"/><rect x="166" y="99" width="22" height="16" rx="2"/><rect x="191" y="99" width="22" height="16" rx="2"/><rect x="216" y="99" width="22" height="16" rx="2"/><rect x="241" y="99" width="22" height="16" rx="2"/><rect x="266" y="99" width="22" height="16" rx="2"/><rect x="291" y="99" width="22" height="16" rx="2"/>
+            <rect x="16" y="118" width="22" height="16" rx="2"/><rect x="41" y="118" width="22" height="16" rx="2"/><rect x="66" y="118" width="22" height="16" rx="2"/><rect x="91" y="118" width="22" height="16" rx="2"/><rect x="116" y="118" width="22" height="16" rx="2"/><rect x="141" y="118" width="22" height="16" rx="2"/><rect x="166" y="118" width="22" height="16" rx="2"/><rect x="191" y="118" width="22" height="16" rx="2"/><rect x="216" y="118" width="22" height="16" rx="2"/><rect x="241" y="118" width="22" height="16" rx="2"/><rect x="266" y="118" width="22" height="16" rx="2"/><rect x="291" y="118" width="22" height="16" rx="2"/>
+            <rect x="16" y="137" width="22" height="16" rx="2"/><rect x="41" y="137" width="22" height="16" rx="2"/><rect x="66" y="137" width="22" height="16" rx="2"/><rect x="91" y="137" width="22" height="16" rx="2"/><rect x="116" y="137" width="22" height="16" rx="2"/><rect x="141" y="137" width="22" height="16" rx="2"/><rect x="166" y="137" width="22" height="16" rx="2"/><rect x="191" y="137" width="22" height="16" rx="2"/><rect x="216" y="137" width="22" height="16" rx="2"/><rect x="241" y="137" width="22" height="16" rx="2"/><rect x="266" y="137" width="22" height="16" rx="2"/><rect x="291" y="137" width="22" height="16" rx="2"/>
+            <rect x="16" y="156" width="22" height="16" rx="2"/><rect x="41" y="156" width="22" height="16" rx="2"/><rect x="66" y="156" width="22" height="16" rx="2"/><rect x="91" y="156" width="22" height="16" rx="2"/><rect x="116" y="156" width="22" height="16" rx="2"/><rect x="141" y="156" width="22" height="16" rx="2"/><rect x="166" y="156" width="22" height="16" rx="2"/><rect x="191" y="156" width="22" height="16" rx="2"/><rect x="216" y="156" width="22" height="16" rx="2"/><rect x="241" y="156" width="22" height="16" rx="2"/><rect x="266" y="156" width="22" height="16" rx="2"/><rect x="291" y="156" width="22" height="16" rx="2"/>
+            <rect x="16" y="175" width="22" height="16" rx="2"/><rect x="41" y="175" width="22" height="16" rx="2"/><rect x="66" y="175" width="22" height="16" rx="2"/><rect x="91" y="175" width="22" height="16" rx="2"/><rect x="116" y="175" width="22" height="16" rx="2"/><rect x="141" y="175" width="22" height="16" rx="2"/><rect x="166" y="175" width="22" height="16" rx="2"/><rect x="191" y="175" width="22" height="16" rx="2"/><rect x="216" y="175" width="22" height="16" rx="2"/><rect x="241" y="175" width="22" height="16" rx="2"/><rect x="266" y="175" width="22" height="16" rx="2"/><rect x="291" y="175" width="22" height="16" rx="2"/>
+            <rect x="16" y="194" width="22" height="16" rx="2"/><rect x="41" y="194" width="22" height="16" rx="2"/><rect x="66" y="194" width="22" height="16" rx="2"/><rect x="91" y="194" width="22" height="16" rx="2"/><rect x="116" y="194" width="22" height="16" rx="2"/><rect x="141" y="194" width="22" height="16" rx="2"/><rect x="166" y="194" width="22" height="16" rx="2"/><rect x="191" y="194" width="22" height="16" rx="2"/><rect x="216" y="194" width="22" height="16" rx="2"/><rect x="241" y="194" width="22" height="16" rx="2"/><rect x="266" y="194" width="22" height="16" rx="2"/><rect x="291" y="194" width="22" height="16" rx="2"/>
+          </g>
+          <text x="16" y="232" class="dg-text">A value at every industry state</text>
+          <text x="16" y="252" class="dg-text dg-muted">177,100 states at <tspan font-style="italic">M</tspan> = 5, 3.5 &#215; 10&#8312; at <tspan font-style="italic">M</tspan> = 20</text>
+          <text x="16" y="272" class="dg-text dg-muted">Exact sums over the rivals&#8217; joint outcomes</text>
+        </svg>
+        <svg viewBox="0 0 340 284" role="img" aria-labelledby="dg-dl-title dg-dl-desc">
+          <title id="dg-dl-title">Deep learning method</title>
+          <desc id="dg-dl-desc">A faint copy of the table, with the states of two simulated industry paths and four random states marked on it. An arrow labeled least-squares fit leads to a box with two value NNs, whose input is the state vector and whose outputs are values. A dashed arrow labeled policies give the next states leads back to the table. Each iteration draws 8,192 new training states, and each expectation is an exact sum or an average over 64 stratified draws.</desc>
+          <defs>
+            <marker id="dg-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" class="dg-arrowhead"/>
+            </marker>
+          </defs>
+          <text x="16" y="26" class="dg-head dg-dl-ink">Deep learning method</text>
+          <g class="dg-ghost">
+            <rect x="16" y="58" width="22" height="16" rx="2"/><rect x="41" y="58" width="22" height="16" rx="2"/><rect x="66" y="58" width="22" height="16" rx="2"/><rect x="91" y="58" width="22" height="16" rx="2"/><rect x="116" y="58" width="22" height="16" rx="2"/><rect x="141" y="58" width="22" height="16" rx="2"/>
+            <rect x="16" y="77" width="22" height="16" rx="2"/><rect x="41" y="77" width="22" height="16" rx="2"/><rect x="66" y="77" width="22" height="16" rx="2"/><rect x="91" y="77" width="22" height="16" rx="2"/><rect x="116" y="77" width="22" height="16" rx="2"/><rect x="141" y="77" width="22" height="16" rx="2"/>
+            <rect x="16" y="96" width="22" height="16" rx="2"/><rect x="41" y="96" width="22" height="16" rx="2"/><rect x="66" y="96" width="22" height="16" rx="2"/><rect x="91" y="96" width="22" height="16" rx="2"/><rect x="116" y="96" width="22" height="16" rx="2"/><rect x="141" y="96" width="22" height="16" rx="2"/>
+            <rect x="16" y="115" width="22" height="16" rx="2"/><rect x="41" y="115" width="22" height="16" rx="2"/><rect x="66" y="115" width="22" height="16" rx="2"/><rect x="91" y="115" width="22" height="16" rx="2"/><rect x="116" y="115" width="22" height="16" rx="2"/><rect x="141" y="115" width="22" height="16" rx="2"/>
+            <rect x="16" y="134" width="22" height="16" rx="2"/><rect x="41" y="134" width="22" height="16" rx="2"/><rect x="66" y="134" width="22" height="16" rx="2"/><rect x="91" y="134" width="22" height="16" rx="2"/><rect x="116" y="134" width="22" height="16" rx="2"/><rect x="141" y="134" width="22" height="16" rx="2"/>
+            <rect x="16" y="153" width="22" height="16" rx="2"/><rect x="41" y="153" width="22" height="16" rx="2"/><rect x="66" y="153" width="22" height="16" rx="2"/><rect x="91" y="153" width="22" height="16" rx="2"/><rect x="116" y="153" width="22" height="16" rx="2"/><rect x="141" y="153" width="22" height="16" rx="2"/>
+          </g>
+          <polyline class="dg-path" points="27,161 52,142 77,142 102,123 127,123 152,104"/>
+          <polyline class="dg-path" points="27,85 52,66 77,85 102,85 127,66 152,85"/>
+          <g class="dg-dot">
+            <circle cx="27" cy="161" r="3.5"/><circle cx="52" cy="142" r="3.5"/><circle cx="77" cy="142" r="3.5"/><circle cx="102" cy="123" r="3.5"/><circle cx="127" cy="123" r="3.5"/><circle cx="152" cy="104" r="3.5"/>
+            <circle cx="27" cy="85" r="3.5"/><circle cx="52" cy="66" r="3.5"/><circle cx="77" cy="85" r="3.5"/><circle cx="102" cy="85" r="3.5"/><circle cx="127" cy="66" r="3.5"/><circle cx="152" cy="85" r="3.5"/>
+          </g>
+          <g class="dg-rand">
+            <circle cx="27" cy="123" r="3.5"/><circle cx="77" cy="104" r="3.5"/><circle cx="102" cy="161" r="3.5"/><circle cx="152" cy="142" r="3.5"/>
+          </g>
+          <text x="186" y="50" class="dg-small" text-anchor="middle">least-squares fit</text>
+          <line class="dg-arrow" x1="168" y1="70" x2="204" y2="70" marker-end="url(#dg-arrowhead)"/>
+          <line class="dg-arrow dg-return" x1="204" y1="156" x2="168" y2="156" marker-end="url(#dg-arrowhead)"/>
+          <text x="186" y="186" class="dg-small" text-anchor="middle">policies give the next states</text>
+          <rect class="dg-box" x="208" y="58" width="124" height="111" rx="8"/>
+          <text x="270" y="96" class="dg-text dg-strong" text-anchor="middle">two value NNs</text>
+          <text x="270" y="118" class="dg-small" text-anchor="middle">in: state vector</text>
+          <text x="270" y="138" class="dg-small" text-anchor="middle">out: values</text>
+          <circle class="dg-dot-legend" cx="20" cy="204" r="3.5"/>
+          <text x="29" y="208" class="dg-small dg-muted">simulated industries</text>
+          <circle class="dg-rand-legend" cx="170" cy="204" r="3.5"/>
+          <text x="179" y="208" class="dg-small dg-muted">random states</text>
+          <text x="16" y="232" class="dg-text">Values at any state, fitted at sampled ones</text>
+          <text x="16" y="252" class="dg-text dg-muted">8,192 new training states per iteration</text>
+          <text x="16" y="272" class="dg-text dg-muted">Expectations: exact sums or 64 stratified draws</text>
+        </svg>
+      </div>
+      <figcaption class="prose">The conventional method updates a value at every industry state. The deep learning method fits two value NNs at sampled states, and the policies that follow from them give the next training states.</figcaption>
+    </figure>
+  </div>
+</section>
+<section id="time">
+  <div class="wrap">
+    <div class="prose">
+      <h2>Time to convergence</h2>
+      <p>The time to convergence of the conventional method grows rapidly with the number of firms the market supports, and that of the deep learning method does not. On 48 CPU threads the conventional method takes 8.9 s at <i>M</i>&nbsp;=&nbsp;5 (<i class="nbar">N&#772;</i>&nbsp;=&nbsp;6) and 2.3 hours at <i>M</i>&nbsp;=&nbsp;15 (<i class="nbar">N&#772;</i>&nbsp;=&nbsp;10). At <i>M</i>&nbsp;=&nbsp;20, where <i class="nbar">N&#772;</i> would rise to 13, it would take 16 to 17 days, extrapolated from timed iterations. With sampled training states, the deep learning method takes 6.0 to 10.6 minutes per run on one GPU at every market size timed between <i>M</i>&nbsp;=&nbsp;5 and 100.</p>
+    </div>
+    <figure class="runtime">
+      <a href="assets/runtime_pm.png"><img src="assets/runtime_pm.png" width="1773" height="1059" alt="Seconds to convergence on a log scale against the market size M from 5 to 100. The conventional method on 48 threads rises from about 9 seconds at M = 5 to about 2.3 hours at M = 15, with extrapolated points at M = 16 and 20. The deep learning method on one GPU stays between 6 and 11 minutes from M = 5 to 100."></a>
+      <figcaption class="prose">Time to convergence against the market size <i>M</i>, from the paper, on one Google Colab G4 virtual machine with 48 CPU threads and one NVIDIA RTX PRO 6000 GPU. Conventional method on 48 threads; open circles are extrapolated from timed iterations and labeled with the <i class="nbar">N&#772;</i> they need. Deep learning method on one GPU: mean and range of two seeds at <i>M</i>&nbsp;=&nbsp;5 to 13, one run at <i>M</i>&nbsp;=&nbsp;15, 20, 50 and 100.</figcaption>
+    </figure>
+  </div>
+</section>
+<section id="notebooks">
+  <div class="wrap">
+    <div class="prose">
+      <h2>The notebooks</h2>
+      <p>Each notebook adds one idea and checks its result. The model stays at <i>M</i>&nbsp;=&nbsp;5, the base case of Pakes and McGuire (1994), until notebook 04. The committed notebooks carry the outputs of a reference run, so they can be read without running them. Notebooks 00 and 01 run on a CPU, and 02 to 04 need a GPU.</p>
+    </div>
+    <ol class="cards">
+      <li class="card">
+        <p class="card-no">00</p>
+        <h3>The conventional method in NumPy</h3>
+        <dl>
+          <dt>What changes</dt><dd>The model, and value function iteration on a table over every state vector</dd>
+          <dt>Check</dt><dd>The fixed point at <i>M</i>&nbsp;=&nbsp;5, <i class="nbar">N&#772;</i>&nbsp;=&nbsp;4 against the exact MPE included in the repository</dd>
+          <dt>Runs on</dt><dd>CPU, about 30 s on an Apple M1 Max</dd>
+        </dl>
+        <p class="card-links"><a href="https://github.com/yangycpku/DeepIO/blob/main/tutorials/00_conventional_numpy.ipynb" aria-label="Notebook 00 on GitHub">GitHub</a> <a href="https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/00_conventional_numpy.ipynb" aria-label="Notebook 00 in Colab">Colab</a></p>
+      </li>
+      <li class="card">
+        <p class="card-no">01</p>
+        <h3>The conventional method in JAX</h3>
+        <dl>
+          <dt>What changes</dt><dd>The same method in JAX, and its time to convergence against the cap <i class="nbar">N&#772;</i></dd>
+          <dt>Check</dt><dd>One iteration at <i>M</i>&nbsp;=&nbsp;5, <i class="nbar">N&#772;</i>&nbsp;=&nbsp;4 against the NumPy iteration of notebook 00</dd>
+          <dt>Runs on</dt><dd>CPU, about 25 s on an Apple M1 Max</dd>
+        </dl>
+        <p class="card-links"><a href="https://github.com/yangycpku/DeepIO/blob/main/tutorials/01_conventional_jax.ipynb" aria-label="Notebook 01 on GitHub">GitHub</a> <a href="https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/01_conventional_jax.ipynb" aria-label="Notebook 01 in Colab">Colab</a></p>
+      </li>
+      <li class="card">
+        <p class="card-no">02</p>
+        <h3>Deep learning method I: NNs replace the table</h3>
+        <dl>
+          <dt>What changes</dt><dd>Two value NNs, fitted at every state at <i>M</i>&nbsp;=&nbsp;5, <i class="nbar">N&#772;</i>&nbsp;=&nbsp;4 with exact expectations</dd>
+          <dt>Check</dt><dd>Value gap to the exact MPE at <i>M</i>&nbsp;=&nbsp;5, <i class="nbar">N&#772;</i>&nbsp;=&nbsp;4</dd>
+          <dt>Runs on</dt><dd>GPU, about 3 minutes on a Colab G4</dd>
+        </dl>
+        <p class="card-links"><a href="https://github.com/yangycpku/DeepIO/blob/main/tutorials/02_nn_every_state.ipynb" aria-label="Notebook 02 on GitHub">GitHub</a> <a href="https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/02_nn_every_state.ipynb" aria-label="Notebook 02 in Colab">Colab</a></p>
+      </li>
+      <li class="card">
+        <p class="card-no">03</p>
+        <h3>Deep learning method II: simulation for states and expectations</h3>
+        <dl>
+          <dt>What changes</dt><dd>Training states from simulated industries and random states, expectations from 64 stratified draws, at <i>M</i>&nbsp;=&nbsp;5, <i class="nbar">N&#772;</i>&nbsp;=&nbsp;6</dd>
+          <dt>Check</dt><dd>Value gap to the exact MPE on the states the industry visits, next to the paper's 0.060 to 0.077 percent of the mean value</dd>
+          <dt>Runs on</dt><dd>GPU, about 5 minutes on a Colab G4</dd>
+        </dl>
+        <p class="card-links"><a href="https://github.com/yangycpku/DeepIO/blob/main/tutorials/03_sampled_states.ipynb" aria-label="Notebook 03 on GitHub">GitHub</a> <a href="https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/03_sampled_states.ipynb" aria-label="Notebook 03 in Colab">Colab</a></p>
+      </li>
+      <li class="card">
+        <p class="card-no">04</p>
+        <h3>Deep learning method III: large markets</h3>
+        <dl>
+          <dt>What changes</dt><dd>Profits from the price game at each state, and <i>M</i>&nbsp;=&nbsp;20 (<i class="nbar">N&#772;</i>&nbsp;=&nbsp;15) and <i>M</i>&nbsp;=&nbsp;100 (<i class="nbar">N&#772;</i>&nbsp;=&nbsp;55) trained live on one GPU. No simulated period reaches these caps. At <i>M</i>&nbsp;=&nbsp;20 the conventional method would need <i class="nbar">N&#772;</i>&nbsp;=&nbsp;13.</dd>
+          <dt>Check</dt><dd>Bellman residual and average number of firms, next to the paper's</dd>
+          <dt>Runs on</dt><dd>GPU, about 19 minutes on a Colab G4</dd>
+        </dl>
+        <p class="card-links"><a href="https://github.com/yangycpku/DeepIO/blob/main/tutorials/04_large_markets.ipynb" aria-label="Notebook 04 on GitHub">GitHub</a> <a href="https://colab.research.google.com/github/yangycpku/DeepIO/blob/main/tutorials/04_large_markets.ipynb" aria-label="Notebook 04 in Colab">Colab</a></p>
+      </li>
+    </ol>
+    <div class="prose">
+      <p>On Colab, open a notebook. For notebooks 02 to 04, choose a GPU runtime (Runtime &gt; Change runtime type). Then choose Runtime &gt; Run all. The notebook's first code cell clones the repository and installs the <code>deepio</code> package. The <a href="https://github.com/yangycpku/DeepIO#run-locally">README</a> describes a local installation.</p>
+    </div>
+  </div>
+</section>
+<section id="cite">
+  <div class="wrap prose">
+    <h2>Paper and citation</h2>
+    <h3>Abstract</h3>
+    <blockquote class="abstract">
+      <p>Dynamic oligopoly models are the foundation for studying how market structure evolves in concentrated industries. Computing their Markov Perfect Equilibria becomes quickly infeasible as the number of firms grows, so applied work omits large markets or replaces the equilibrium with approximations that drastically reduce firms&#8217; information sets. We propose a deep learning method that represents firms&#8217; value and policy functions by neural networks instead of enumerating every industry state. The method is accurate and computes equilibria of industries with a large number of firms in minutes. It also finds multiple equilibria: in the games whose equilibrium sets we can compute, it reaches every equilibrium that damped iteration can stabilize. Unlike moment-based Markov equilibrium and other approximations for large industries, the method keeps the Markov perfect equilibrium concept. A firm gains under 0.2 percent of its value by deviating from our solutions, against up to 6.5 percent under moment-based Markov equilibrium in the models of Ifrach and Weintraub (2017). Applied to carbon pricing in the US cement industry, our method solves the Markov Perfect Equilibrium in markets which earlier work had to leave out. Including them raises the welfare losses of a $30 carbon price by 37 to 52 percent.</p>
+    </blockquote>
+    <p class="links">
+      <span class="button is-placeholder">Paper (coming soon)</span>
+      <a class="button" href="https://github.com/yangycpku/DeepIO/blob/main/CITATION.cff">CITATION.cff</a>
+    </p>
+    <p>If you use this code, please cite the paper:</p>
+    <pre class="bibtex"><code>@unpublished{xuyang2026,
+  author = {Xu, Daniel Yi and Yang, Yucheng},
+  title  = {Markov Perfect Industry Dynamics with Deep Learning},
+  year   = {2026},
+  note   = {Working paper}
+}</code></pre>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap prose">
+    <p>Code: <a href="https://github.com/yangycpku/DeepIO/blob/main/LICENSE">MIT License</a>. &copy; 2026 Daniel Yi Xu and Yucheng Yang.</p>
+  </div>
+</footer>
+</body>
+</html>

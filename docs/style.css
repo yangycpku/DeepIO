@@ -1,0 +1,281 @@
+/* DeepIO project page. System fonts only, no web fonts, no scripts.
+   Colours: Okabe-Ito blue (conventional method) and bluish green (deep learning method), as in the runtime figure. */
+
+:root {
+  color-scheme: light dark;
+  --page: #fbfaf7;
+  --surface: #ffffff;
+  --ink: #1f2328;
+  --muted: #5b6068;
+  --line: #dcd9d2;
+  --link: #0b5cad;
+  --conv: #0072b2;
+  --conv-ink: #0067a3;
+  --conv-soft: #dcecf7;
+  --dl: #009e73;
+  --dl-ink: #00785a;
+  --dl-soft: #d8f1e8;
+  --measure: 44rem;
+  --wide: 64rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14161a;
+    --surface: #1c1f24;
+    --ink: #e6e4df;
+    --muted: #a5aab2;
+    --line: #30343b;
+    --link: #8cc2ff;
+    --conv: #56b4e9;
+    --conv-ink: #7cc6ef;
+    --conv-soft: #1b3546;
+    --dl: #3cc39a;
+    --dl-ink: #5fd3ae;
+    --dl-soft: #173b31;
+  }
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+h1, h2, h3 {
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 { font-size: clamp(1.75rem, 1.2rem + 2.6vw, 2.6rem); margin: 0.25rem 0 1rem; }
+/* the title breaks between its two phrases, inside a phrase only on screens too narrow for it */
+h1 .phrase { display: inline-block; }
+h2 { font-size: 1.6rem; margin: 0 0 0.9rem; }
+h3 { font-size: 1.12rem; margin: 0 0 0.5rem; }
+
+p { margin: 0 0 1rem; }
+
+a { color: var(--link); text-underline-offset: 0.15em; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+code { font-size: 0.92em; }
+
+/* italic variables are plain <i>. The cap is N with a combining macron (N&#772;), so copies and screen readers keep
+   the bar. system-ui (San Francisco) and Helvetica Neue place the macron off the N; Arial and Roboto place it right. */
+.nbar { font-family: Arial, Roboto, "Liberation Sans", sans-serif; font-style: italic; }
+
+/* superscripts that do not open the line gap */
+sup { font-size: 75%; line-height: 0; position: relative; vertical-align: baseline; top: -0.5em; }
+
+.wrap { max-width: var(--wide); margin: 0 auto; padding: 0 1.25rem; }
+.prose { max-width: var(--measure); }
+/* a section of prose only: same left edge as the wide sections, lines kept short */
+.wrap.prose { max-width: var(--wide); }
+.wrap.prose > * { max-width: var(--measure); }
+
+/* title block */
+.title-block { padding: 2.5rem 0 1.5rem; }
+.kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.authors {
+  list-style: none;
+  margin: 0 0 0.25rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+}
+.authors .name { font-weight: 600; }
+.authors .affil { display: block; color: var(--muted); font-size: 0.95rem; }
+.meta { color: var(--muted); margin-bottom: 1.25rem; }
+
+.links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.5rem; }
+.button {
+  display: inline-block;
+  padding: 0.4rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--link);
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+a.button:hover { border-color: var(--link); }
+.button.is-placeholder { color: var(--muted); border-style: dashed; cursor: default; }
+
+.intro { margin-top: 0.5rem; }
+
+.toc ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  font-size: 0.95rem;
+}
+
+/* sections */
+section { padding: 2.25rem 0 1.5rem; border-top: 1px solid var(--line); }
+section[id] { scroll-margin-top: 1rem; }
+
+/* the three steps */
+.steps {
+  list-style: none;
+  margin: 0.5rem 0 1.75rem;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+.step {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem 1.1rem 0.25rem;
+}
+.step p { font-size: 0.97rem; }
+.step-no {
+  display: inline-block;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: var(--dl-soft);
+  color: var(--dl-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.6rem;
+  text-align: center;
+  vertical-align: 0.1em;
+}
+
+/* figures */
+figure { margin: 0 0 1.5rem; }
+figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 0.6rem; }
+
+.diagram-panels { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 46rem) {
+  .diagram-panels { grid-template-columns: 1fr 1fr; }
+}
+.diagram svg {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  height: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.diagram text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.dg-head { font-size: 15px; font-weight: 600; }
+.dg-conv-ink { fill: var(--conv-ink); }
+.dg-dl-ink { fill: var(--dl-ink); }
+.dg-text { font-size: 13px; fill: var(--ink); }
+.dg-small { font-size: 12px; fill: var(--ink); }
+.dg-strong { font-weight: 600; }
+.dg-muted { fill: var(--muted); }
+.dg-cell rect { fill: var(--conv-soft); stroke: var(--conv); stroke-width: 1; }
+.dg-path { fill: none; stroke: var(--dl); stroke-width: 2; stroke-linejoin: round; }
+.dg-dot circle, .dg-dot-legend { fill: var(--dl); }
+.dg-rand circle, .dg-rand-legend { fill: var(--surface); stroke: var(--dl); stroke-width: 1.5; }
+.dg-arrow { stroke: var(--ink); stroke-width: 1.5; }
+.dg-return { stroke-dasharray: 4 3; }
+.dg-ghost rect { fill: var(--conv-soft); fill-opacity: 0.45; stroke: var(--conv); stroke-opacity: 0.3; stroke-width: 1; }
+.dg-arrowhead { fill: var(--ink); }
+.dg-box { fill: var(--dl-soft); stroke: var(--dl); stroke-width: 1.5; }
+
+/* the runtime figure keeps its white background in both modes; it links to the full-size PNG */
+.runtime a { display: block; max-width: 52rem; border-radius: 10px; }
+.runtime img {
+  display: block;
+  width: 100%;
+  max-width: 52rem;
+  height: auto;
+  padding: 0.75rem;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* notebook cards: one field template per card */
+.cards {
+  list-style: none;
+  margin: 0.5rem 0 1.5rem;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+}
+.card-no {
+  margin: 0 0 0.2rem;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+}
+.card dl { margin: 0 0 0.75rem; font-size: 0.95rem; }
+.card dt { color: var(--muted); font-size: 0.85rem; margin-top: 0.45rem; }
+.card dd { margin: 0; }
+.card-links { margin: auto 0 0; display: flex; gap: 1.25rem; font-weight: 600; }
+
+/* paper and citation */
+.abstract {
+  margin: 0 0 1.25rem;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 3px solid var(--line);
+  color: var(--ink);
+  font-size: 0.97rem;
+}
+pre.bibtex {
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+footer { border-top: 1px solid var(--line); padding: 1.5rem 0 2.5rem; color: var(--muted); font-size: 0.92rem; }
+footer p { margin: 0; }
+
+@media (max-width: 30rem) {
+  body { font-size: 16px; }
+  h2 { font-size: 1.4rem; }
+  .title-block { padding-top: 1.75rem; }
+  .runtime img { padding: 0.3rem; }
+  pre.bibtex { white-space: pre-wrap; overflow-wrap: anywhere; }
+}

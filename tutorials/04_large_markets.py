@@ -25,40 +25,6 @@ import os
 import subprocess
 import sys
 
-
-def clone_repository(target, url="https://github.com/yangycpku/DeepIO.git", ref="main"):
-    """Clone the repository into `target`. While the repository is private, git gets a read-only token from the
-    Colab secret GH_TOKEN through environment variables, so the token never enters the command line, .git/config or
-    a variable of the notebook. A failed clone leaves no directory behind, so the cell can run again."""
-    import base64
-    import shutil
-    from google.colab import userdata
-    try:
-        token = userdata.get("GH_TOKEN")               # read-only token while the repository is private
-    except Exception:
-        token = None                                   # no secret: clone without a token (public repository)
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-    secrets = []
-    if token:
-        auth = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-        env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.extraHeader",
-                   GIT_CONFIG_VALUE_0=f"Authorization: Basic {auth}")
-        secrets = [token, auth]
-    returncode, message = 1, "interrupted"
-    try:
-        result = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", ref, url, target], env=env,
-                                capture_output=True, text=True)
-        returncode, message = result.returncode, result.stderr
-        for secret in secrets:
-            message = message.replace(secret, "***")
-    finally:                                           # also after an interrupt: drop the secrets and a partial clone
-        token = auth = env = secrets = secret = result = None
-        if returncode:
-            shutil.rmtree(target, ignore_errors=True)
-    if returncode:
-        raise RuntimeError("git clone failed: " + message)
-
-
 if "google.colab" in sys.modules:
     REPO = "/content/DeepIO"
     # If a float64 computation crashes on a G4 GPU with CUDA_ERROR_ILLEGAL_ADDRESS (seen with some JAX versions),
@@ -66,7 +32,8 @@ if "google.colab" in sys.modules:
     # about 50 percent more time per iteration.
     # os.environ["XLA_FLAGS"] = "--xla_gpu_autotune_level=0 --xla_gpu_enable_triton_gemm=false"
     if not os.path.isdir(REPO):
-        clone_repository(REPO)
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "https://github.com/yangycpku/DeepIO.git", REPO],
+                       check=True)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "-e", REPO], check=True)
     sys.path.insert(0, REPO)                           # import deepio from the clone in this running kernel
 
