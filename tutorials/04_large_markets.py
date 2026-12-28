@@ -165,7 +165,9 @@ def states_without_table(cfg):
 #   the last four;
 # - there is no polish;
 # - the guard of line 6 of Algorithm 2 is on: an iteration whose fit ends with a loss above ten times the median of the
-#   last ten is undone, and the learning rate is halved. In the paper one run at $M = 50$ diverged without it.
+#   last ten is undone, and the learning rate is halved. In the paper one run at $M = 50$ diverged without it. The
+#   package adds one step: after three undone iterations in a row, the run goes back to earlier NNs, because the
+#   current ones may be bad.
 #
 # ## Two market sizes
 #

@@ -163,6 +163,85 @@ def test_guard_restores_the_iteration(par):
     assert len(h) == 15 and not h[13]["guard"] and res.status == "max_iter" and res.timing["guards"] == 1
 
 
+def test_guard_goes_back_after_three_rejections(par, tmp_path):
+    """Bad NN parameters (all multiplied by 3) after the accepted iteration 12 make every later fit fail. With guard_max
+    out of reach the run rejects every iteration from then on and halves its rate each time. With the default it goes
+    back after three rejections, at iteration 15, to the parameters and the Adam state after iteration 11, the last one
+    whose next fit was accepted, at half the rate from before the rejections, and accepts every later iteration. A run
+    resumed from a checkpoint after two rejections does the same. A checkpoint from before the package had this step
+    has no count and no iteration to go back to: after three more rejections the run goes on from its parameters."""
+    cfg = small(dl.profit_table_design(3, every_state=True), width=64, steps=48, guard=10.0, max_iter=20, min_iter=0,
+                polish=0, unfreeze=0)
+    same = lambda a, b: all(np.array_equal(np.asarray(x), np.asarray(y))            # noqa: E731
+                            for x, y in zip(jax.tree_util.tree_leaves(a), jax.tree_util.tree_leaves(b)))
+    rejected = lambda res: [r["it"] for r in res.history if r["guard"]]             # noqa: E731
+
+    def solve(cfg, st=None, snaps=None):
+        calls = {"n": 0 if st is None else st.it}
+
+        def fit_fn(params, opt_state, batch, peak, cfg, key):
+            params, opt_state, loss = dl.fit(params, opt_state, batch, peak, cfg, key)
+            if calls["n"] == 12:
+                params = jax.tree_util.tree_map(lambda a: 3.0 * a, params)
+            calls["n"] += 1
+            return params, opt_state, loss
+
+        def callback(st, rec):
+            if snaps is not None:
+                snaps.append((st.params, st.opt_state, st.peak))
+                if rec["it"] == 14:
+                    dl.save_state(tmp_path / "st.pkl", st)
+        return dl.solve(cfg, run=replace(dl.build(cfg), fit_fn=fit_fn), st=st, callback=callback)
+
+    stuck = solve(replace(cfg, guard_max=10 ** 6))
+    assert rejected(stuck) == list(range(13, 20)) and stuck.st.peak == stuck.history[13]["peak"] * 0.5 ** 7
+    snaps = []
+    res = solve(cfg, snaps=snaps)
+    h = res.history
+    assert rejected(res) == [13, 14, 15] and len(h) == 20 and res.status == "max_iter"
+    assert [r.get("back_to") for r in h[13:16]] == [None, None, 11]
+    assert same(snaps[15][:2], snaps[11][:2]) and not same(snaps[14][0], snaps[11][0])
+    assert snaps[15][2] == 0.5 * h[13]["peak"] and h[-1]["res"] < h[11]["res"]
+    assert dl.progress_line(h[15]).endswith("GUARD, back to it 11")
+    again = solve(cfg, st=dl.load_state(tmp_path / "st.pkl"))
+    assert rejected(again) == [13, 14, 15] and same(again.params, res.params)
+    old = solve(cfg, st=replace(dl.load_state(tmp_path / "st.pkl"), rejected=0, good=None))
+    assert rejected(old) == [13, 14, 15, 16, 17] and old.history[17]["back_to"] is None
+
+
+def test_guard_bookkeeping(par, monkeypatch):
+    """The rule with prescribed fit losses (1, and 100 or NaN for a bad fit) and a training residual at even iterations.
+    The NaN at iteration 7 is a single rejection. The bad fits at 11, 12 and 13 send the run back to iteration 8:
+    iteration 9 has no residual, and the next fit from iteration 10 failed. The accepted losses come back too, so the
+    bad fits at 14, 15 and 16 are rejected and the run comes back to iteration 8 again, now with an empty list, and the
+    loss of 100 at 17 is accepted. The rate halves at every rejection. After going back it is the floor, 1e-5, because
+    half the rate from before the rejections is lower."""
+    cfg = small(dl.profit_table_design(3, every_state=True), width=8, steps=8, guard=10.0, lr_peak=3e-5, max_iter=20,
+                min_iter=0, polish=0, unfreeze=0, schedule="decay")
+    cfg = replace(cfg, probe=replace(cfg.probe, every=2))
+    calls = {"n": 0}
+
+    def fit_fn(params, opt_state, batch, peak, cfg, key):
+        k = calls["n"]
+        calls["n"] += 1
+        params = jax.tree_util.tree_map(lambda a: jnp.full_like(a, 0.01 * k), params)
+        return params, opt_state, np.nan if k == 7 else 100.0 if 11 <= k <= 17 else 1.0
+
+    def probe(st, cfg, run, params, key):
+        return dict(res=1.0 + st.it, dV_rel=0.0), None
+    monkeypatch.setattr(dl, "probe", probe)
+    now = []       # after each iteration: the iteration its parameters come from and the number of accepted losses
+    res = dl.solve(cfg, run=replace(dl.build(cfg), fit_fn=fit_fn), callback=lambda st, rec: now.append(
+        (round(float(st.params["n0"][0][1][0]) / 0.01), len(st.accepted))))
+    h = res.history
+    assert [r["it"] for r in h if r["guard"]] == [7, *range(11, 17)]
+    assert [r["it"] for r in h if r.get("back_to") == 8] == [13, 16]
+    assert [k for k, _ in now] == [0, 1, 2, 3, 4, 5, 6, 6, 8, 9, 10, 10, 10, 8, 8, 8, 8, 17, 18, 19]
+    assert [n for _, n in now] == [1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 10, 10, 8, 8, 8, 0, 1, 2, 3]
+    assert np.allclose([r["peak"] for r in h], [3e-5] * 8 + [1.5e-5] * 4 + [7.5e-6, 3.75e-6, 1e-5, 5e-6, 2.5e-6]
+                       + [1e-5] * 3, rtol=1e-12)
+
+
 def inline_loop(cfg):
     """Algorithm 2 written out for the every-state design (what notebook 02 shows): policies (line 3), targets as
     `conventional.bellman` with V-hat^j (line 4), Adam as `optax.scale_by_adam` (float32 decay rates) with

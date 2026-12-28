@@ -595,16 +595,16 @@ def decay_rate(peak, it, decaying, cfg):
 
 def guard(loss_last, accepted, cfg):
     """The guard (Algorithm 2, line 6; the paper's table of settings): from the fifth accepted iteration on, reject
-    an iteration whose fit loss exceeds cfg.guard (10) times the median of the last 10 accepted losses. The research
-    code of the paper also had a second guard on spikes of the training residual, which never fired in its runs; it
-    is left out here."""
-    return cfg.guard > 0 and len(accepted) >= 5 and loss_last > cfg.guard * float(np.median(accepted[-10:]))
+    an iteration whose fit loss exceeds cfg.guard (10) times the median of the last 10 accepted losses, or is NaN.
+    `_reject` says what happens then. The research code of the paper also has a second guard, on spikes of the training
+    residual; it is left out here."""
+    return cfg.guard > 0 and len(accepted) >= 5 and not loss_last <= cfg.guard * float(np.median(accepted[-10:]))
 
 
 def schedule_replay(cfg, guard_at=(), n=400):
-    """The rates and the stop of the decay design on a flat training residual, with guard events at the iterations in
-    guard_at (a test of the schedule): the rejected iteration halves the rate and skips the decay step and the probe.
-    Returns (rates, iterations at the stop)."""
+    """The rates and the stop of the decay design on a flat training residual (a test of the schedule), with guard
+    events at the iterations in guard_at, fewer than guard_max in a row: a rejected iteration halves the rate and skips
+    the decay step and the probe. Returns (rates, iterations at the stop)."""
     peak, decaying, ref, recent, rates = cfg.lr_peak, False, None, [], []
     for it in range(n):
         rates.append(peak)
@@ -667,6 +667,7 @@ class Config:
     polish_lr: float = 1e-4      # the peak during the polish and the ordinary iterations after it
     unfreeze: int = 1            # ordinary iterations after the polish
     guard: float = 0.0           # > 0: the guard with this factor (10 in the paper's design without a table); 0: off
+    guard_max: int = 3           # rejections in a row (at least 1) after which the run goes back (`_reject`)
     seed: int = 0
     max_evals: int = MAX_EVALS
 
@@ -739,6 +740,9 @@ class IterState:
     ref: Any = None                  # "decay": the reference of the floor plateau ...
     recent: list = field(default_factory=list)      # ... and the probes since
     accepted: list = field(default_factory=list)    # loss_last of accepted iterations (the guard)
+    rejected: int = 0                # rejections in a row
+    good: Any = None                 # where the guard goes back to: (iteration, parameters, Adam state, accepted) of
+                                     # the last iteration with a training residual whose next fit was accepted
     history: list = field(default_factory=list)
     stop: Any = None                 # why training stopped: "plateau" or "max_iter"
     status: Any = None               # set when the run is over (= stop)
@@ -839,7 +843,8 @@ def probe(st, cfg, run, params, key):
 
 def iterate(st, cfg, run):
     """One iteration of Algorithm 2 (lines 2-7) in the phase of st ("train", "polish" or "ordinary"). Returns
-    (st, record). A rejected iteration (the guard) restores Phi^j and the Adam state and skips the probe."""
+    (st, record). A rejected iteration (the guard) skips the probe; `_reject` sets the parameters, the Adam state and
+    the rate for the next one."""
     setup, prof, Nbar = run.setup, run.profit_fn, cfg.Nbar
     key, k_st, k_dec, k_tgt, k_fit, k_adv, k_pr = jax.random.split(st.key, 7)
     t0 = time.perf_counter()
@@ -870,8 +875,8 @@ def iterate(st, cfg, run):
     st = replace(st, key=key, aux=aux, it=st.it + 1)
     # line 6: the guard
     if st.phase == "train" and guard(loss, st.accepted, cfg):
-        st = replace(st, peak=st.peak * 0.5, last_change=len(st.stats))
-        rec.update(guard=True, peak_next=st.peak, seconds=time.perf_counter() - t0)
+        st, back_to = _reject(st, cfg)
+        rec.update(guard=True, back_to=back_to, peak_next=st.peak, seconds=time.perf_counter() - t0)
         if st.it >= cfg.max_iter:
             st = _end_training(st, cfg, "max_iter")
         st.history.append(rec)
@@ -884,7 +889,10 @@ def iterate(st, cfg, run):
         rec.update(pr)
         st = replace(st, probe_set=probe_set)
     rec["t_probe"] = time.perf_counter() - t4
-    st = replace(st, params=params, opt_state=opt_state)
+    last = st.history[-1] if st.history else {}
+    if cfg.guard > 0 and "res" in last:              # Phi^j has a training residual, and the fit from it is accepted
+        st = replace(st, good=(last["it"], p0, st.opt_state, st.accepted))
+    st = replace(st, params=params, opt_state=opt_state, rejected=0)
     if st.phase == "train":
         st = _schedule(replace(st, accepted=st.accepted + [loss]), cfg, rec)
     else:
@@ -892,6 +900,23 @@ def iterate(st, cfg, run):
     rec.update(peak_next=st.peak, seconds=time.perf_counter() - t0)
     st.history.append(rec)
     return st, rec
+
+
+def _reject(st, cfg):
+    """The state after a rejected iteration: Phi^j and its Adam state stay, and the rate is halved. If Phi^j itself is
+    bad, every later fit to its targets fails too, and the rate falls to zero. So after guard_max rejections in a row
+    the run goes back to `st.good`: its parameters, Adam state and accepted losses, at half the rate from before the
+    rejections (at least lr_floor). If it comes back to the same iteration a second time, the list of accepted losses
+    starts empty, so every series of rejections ends. This step is not in Algorithm 2: the paper's runs never had three
+    rejections in a row, but a later run of the research code at M = 100 got stuck without it. Returns (st, the
+    iteration it goes back to or None)."""
+    st = replace(st, peak=st.peak * 0.5, last_change=len(st.stats), rejected=st.rejected + 1)
+    if st.rejected < cfg.guard_max:
+        return st, None
+    it, params, opt_state, accepted = st.good or (None, st.params, st.opt_state, [])  # None: a checkpoint without one
+    peak = max(cfg.lr_floor, st.peak * 2.0 ** (st.rejected - 1))
+    return replace(st, params=params, opt_state=opt_state, peak=peak, rejected=0, accepted=accepted,
+                   good=(it, params, opt_state, [])), it
 
 
 def _schedule(st, cfg, rec):
@@ -943,7 +968,8 @@ def progress_line(rec, last=None):
     else:
         res = f"res {src['res']:.2e} dV {src['dV_rel']:.1e}" + ("" if src is rec else f" (it {src['it']})")
     return (f"it {rec['it']:4d} {rec['phase']:8s} peak {rec['peak']:.1e} {res} loss {rec['loss_last']:.2e} "
-            f"{rec['seconds']:.1f}s" + (" GUARD" if rec["guard"] else ""))
+            f"{rec['seconds']:.1f}s" + (" GUARD" if rec["guard"] else "")
+            + (f", back to it {rec['back_to']}" if rec.get("back_to") is not None else ""))
 
 
 def solve(cfg, *, profit_fn=None, new_states=None, run=None, st=None, init_params=None, callback=None, verbose=0):
@@ -997,4 +1023,4 @@ def load_state(path):
         st = pickle.load(f)
     to_j = lambda t: jax.tree_util.tree_map(lambda a: jnp.asarray(a) if isinstance(a, np.ndarray) else a, t)  # noqa
     return replace(st, params=to_j(st.params), opt_state=to_j(st.opt_state), key=jnp.asarray(st.key),
-                   frozen=to_j(st.frozen), params_stop=to_j(st.params_stop))
+                   frozen=to_j(st.frozen), params_stop=to_j(st.params_stop), good=to_j(st.good))
