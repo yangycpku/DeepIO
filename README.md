@@ -1,6 +1,6 @@
 # DeepIO
 
-DeepIO is the tutorial code for Daniel Yi Xu and Yucheng Yang, "Markov Perfect Industry Dynamics with Deep Learning" (working paper, 2026).
+DeepIO is the tutorial code for Daniel Yi Xu and Yucheng Yang, "[Markov Perfect Industry Dynamics with Deep Learning](https://yangycpku.github.io/files/DeepIO_paper.pdf)" (working paper, 2026).
 The paper computes Markov perfect equilibria (MPE) of dynamic oligopoly models with a deep learning method.
 The notebooks start from the conventional method on the Pakes and McGuire (1994) quality ladder model and build up the deep learning method one step at a time, in JAX.
 They are written for readers who know Ericson-Pakes models but have not trained neural networks (NNs) or used JAX.
